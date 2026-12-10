@@ -16,7 +16,11 @@ import '../../../emergency/presentation/pages/sos_page.dart';
 import 'home_page.dart';
 
 class MainShellPage extends StatefulWidget {
-  const MainShellPage({super.key});
+  const MainShellPage({super.key, this.storage});
+
+  /// Dapat diisi implementasi lain saat pengujian atau saat sesi perlu
+  /// dibagikan dari halaman sebelumnya.
+  final SecureStorage? storage;
 
   @override
   State<MainShellPage> createState() => _MainShellPageState();
@@ -29,7 +33,7 @@ class _MainShellPageState extends State<MainShellPage> {
   static const Color _text = Color(0xFF17251C);
   static const Color _muted = Color(0xFF718078);
 
-  final SecureStorage _storage = SecureStorage();
+  late final SecureStorage _storage = widget.storage ?? SecureStorage();
 
   int _selectedIndex = 0;
   Map<String, dynamic> _user = <String, dynamic>{};

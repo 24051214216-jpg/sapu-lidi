@@ -31,7 +31,6 @@ class _LoginPageState extends State<LoginPage> {
   late final AuthRemoteDataSource _authDataSource;
   final SecureStorage _secureStorage = SecureStorage();
 
-  bool _rememberMe = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -589,29 +588,21 @@ class _LoginPageState extends State<LoginPage> {
   Widget _buildFormOptions() {
     return Row(
       children: [
-        SizedBox(
-          height: 28,
-          child: Checkbox(
-            value: _rememberMe,
-            activeColor: _green,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(5),
+        const Icon(
+          Icons.lock_outline_rounded,
+          size: 14,
+          color: _muted,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'Sesi disimpan aman di perangkat ini',
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              color: _muted,
             ),
-            onChanged: (value) {
-              setState(() {
-                _rememberMe = value ?? false;
-              });
-            },
           ),
         ),
-        Text(
-          'Ingat Saya',
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            color: _muted,
-          ),
-        ),
-        const Spacer(),
         GestureDetector(
           onTap: _openForgotPassword,
           child: Text(
@@ -648,8 +639,8 @@ class _LoginPageState extends State<LoginPage> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Keamanan akun dilindungi dengan verifikasi dua langkah. '
-              'Setelah password benar, kode OTP akan dikirim ke email yang terdaftar pada akun.',
+              'Login menggunakan nomor HP dan password. Kode OTP hanya '
+              'digunakan saat registrasi dan reset password.',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 height: 1.6,
