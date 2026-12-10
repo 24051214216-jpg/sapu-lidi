@@ -11,7 +11,9 @@ export const corsMiddleware = cors({
       return callback(null, true);
     }
 
-    return callback(new Error('Origin tidak diizinkan oleh CORS.'));
+    const error = new Error('Origin tidak diizinkan oleh CORS.');
+    error.statusCode = 403;
+    return callback(error);
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],

@@ -2,7 +2,12 @@ abstract final class ApiEndpoints {
   ApiEndpoints._();
 
   // Base URL backend SapuLidi.
-  static const String baseUrl = 'http://localhost:3000/api/v1';
+  // Ubah saat build/run dengan:
+  // flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/api/v1
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:3000/api/v1',
+  );
 
   // Authentication endpoints.
   static const String register = '/auth/register';
