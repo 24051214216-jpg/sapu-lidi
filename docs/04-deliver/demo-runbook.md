@@ -1,0 +1,122 @@
+# Panduan Demo SapuLidi
+
+Dokumen ini adalah langkah operasional untuk mendemonstrasikan aplikasi dari
+kondisi repository saat ini. Isinya hanya fitur yang benar-benar berjalan,
+bukan rencana.
+
+## Yang didemonstrasikan
+
+| Fitur | Bukti | Status |
+|---|---|---|
+| Login nomor HP + password | Halaman login, `POST /auth/login` | Berjalan |
+| Profil warga dari database | `GET /auth/me`, nama/blok/rumah tampil di dashboard | Berjalan |
+| Sesi tersimpan | Tutup lalu buka aplikasi, langsung masuk dashboard | Berjalan |
+| Kas RT dan iuran | `GET /finance/summary`, kartu saldo, tagihan, riwayat | Berjalan |
+| Logout | Kembali ke onboarding dan sesi lokal dihapus | Berjalan |
+
+Modul e-surat, buku tamu, inventaris, absensi, SOS, berita, dan aspirasi masih
+menampilkan data simulasi lokal. Jangan mengklaim modul tersebut sudah
+terhubung ke database.
+
+## Persiapan sekali di awal
+
+```powershell
+# 1. Database dari repository
+createdb -h localhost -U postgres sapulidi_db
+psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/schema.sql
+psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/seed-demo-data.sql
+
+# 2. Backend
+cd backend
+npm install
+Copy-Item .env.example .env
+# Isi DB_PASSWORD, JWT_SECRET, OTP_RESET_SECRET, OTP_HASH_SECRET (min. 32 karakter)
+
+# 3. Frontend
+cd ..\frontend
+flutter pub get
+```
+
+`database/snapshots/schema.sql` hanya boleh dijalankan pada database kosong
+karena berisi `CREATE TABLE`. Untuk database yang sudah berisi data, cukup
+jalankan `seed-demo-data.sql` (bersifat menambah, tidak menghapus).
+
+## Menjalankan saat demo
+
+Terminal 1:
+
+```powershell
+cd backend
+npm run dev
+```
+
+Pastikan <http://localhost:3000/api/health> menampilkan `success: true`.
+
+Terminal 2:
+
+```powershell
+cd frontend
+flutter run -d chrome --web-port 5000
+```
+
+Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
+
+## Akun demo
+
+| Field | Nilai |
+|---|---|
+| Nomor HP | `081200000001` |
+| Password | `DemoSapuLidi2026!` |
+| Nama di dashboard | Budi Santoso (Demo) |
+| Blok / nomor rumah | A / 1 |
+
+## Alur demo 5 menit
+
+1. **Onboarding** — tunjukkan halaman pembuka dan tekan "Mulai".
+2. **Login** — masuk dengan akun demo. Jelaskan bahwa login hanya memakai
+   nomor HP dan password; OTP email hanya untuk registrasi dan lupa password.
+3. **Dashboard** — tunjukkan sapaan bernama, blok/nomor rumah, status akun,
+   dan kartu kas. Saldo, tagihan aktif, dan status iuran berasal dari
+   PostgreSQL, bukan angka contoh.
+4. **Keuangan** — buka tab Keuangan. Tunjukkan:
+   - saldo kas lingkungan,
+   - total pemasukan dan pengeluaran,
+   - tagihan aktif beserta statusnya,
+   - riwayat pembayaran.
+   Tarik layar ke bawah untuk memuat ulang data.
+5. **Registrasi (opsional, jika email siap)** — tunjukkan form registrasi dan
+   jelaskan alur OTP ke email. Jangan mendaftar dengan email yang tidak bisa
+   diakses saat demo.
+6. **Sesi** — tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
+   langsung membuka dashboard tanpa login ulang.
+7. **Logout** — tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
+   onboarding.
+
+## Jika ada masalah saat demo
+
+| Gejala | Penyebab umum | Tindakan |
+|---|---|---|
+| Dashboard kosong / "Belum tersedia" | Backend mati atau token kedaluwarsa | Cek `/api/health`, login ulang |
+| Login gagal | Salah password atau akun belum aktif | Pakai akun demo; cek `status` dan `emailVerifiedAt` di database |
+| Data keuangan kosong | Seed belum dijalankan | Jalankan `seed-demo-data.sql` |
+| Error CORS di console browser | Origin tidak terdaftar | Tambahkan `http://localhost:5000` ke `CORS_ORIGIN`, restart backend |
+| `flutter run` gagal build web | Cache atau Wasm dry run | `flutter clean && flutter pub get`; build manual dengan `flutter build web --no-wasm-dry-run` |
+| OTP email tidak terkirim | Kredensial Brevo salah atau tanpa internet | Lewati bagian registrasi, fokus ke login dan keuangan |
+
+## Checklist 10 menit sebelum presentasi
+
+- [ ] PostgreSQL berjalan dan `sapulidi_db` berisi akun demo.
+- [ ] `npm run dev` berjalan tanpa error.
+- [ ] `/api/health` merespons.
+- [ ] Flutter Web terbuka di port 5000.
+- [ ] Login akun demo berhasil dan saldo tampil.
+- [ ] Sesi tersimpan setelah refresh browser.
+- [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
+- [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.
+
+## Kalimat batasan yang jujur
+
+Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
+end-to-end adalah autentikasi, profil, dan keuangan read-only. Modul lain sudah
+memiliki rancangan UI dan akan diintegrasikan pada tahap berikutnya. Database
+dan API sudah dipisahkan sehingga penambahan modul tidak mengubah arsitektur.

@@ -26,6 +26,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Test otomatis | Auth + finance (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
+Langkah demonstrasi aplikasi ada di `docs/04-deliver/demo-runbook.md`.
 
 ## Struktur repository
 
