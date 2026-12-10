@@ -12,3 +12,18 @@ Thumbs.db
 /frontend/.dart_tool/
 /frontend/build/
 /sapulidi-source.zip
+
+# Artefak lokal/patch yang tidak boleh masuk repository
+/_backups/
+/backend/_backup_before_*/
+/*_patch/
+/sapu-lidi/
+/*.zip
+/README.txt
+/kode-auth.md
+/sapulidi-home-dashboard-source.txt
+
+# Flutter generated / IDE
+*.iml
+/frontend/.flutter-plugins
+/frontend/.flutter-plugins-dependencies

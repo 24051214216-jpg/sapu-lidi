@@ -1,0 +1,9 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/_backup_before_direct_login/**"
+    - "**/_backup_before_registration_otp/**"
+    - build/**
+    - android/**
+    - web/**

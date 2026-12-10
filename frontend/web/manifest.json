@@ -1,0 +1,35 @@
+{
+    "name": "SapuLidi SuperApp RT/RW",
+    "short_name": "SapuLidi",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#FAF8FF",
+    "theme_color": "#006130",
+    "description": "SuperApp layanan warga RT/RW: kas, e-surat, buku tamu, inventaris, dan siaga darurat.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
