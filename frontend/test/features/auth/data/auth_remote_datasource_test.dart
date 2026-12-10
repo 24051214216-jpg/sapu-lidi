@@ -32,60 +32,52 @@ void main() {
   });
 
   group('AuthRemoteDataSource - Register', () {
-    test('mengirim data registrasi dan mengembalikan session', () async {
+    test('mengirim data registrasi dan mengembalikan tujuan OTP', () async {
       adapter.enqueue({
         'success': true,
-        'message': 'Pendaftaran berhasil.',
+        'message': 'Kode OTP verifikasi pendaftaran telah dikirim.',
         'data': {
-          'accessToken': 'register-token',
-          'tokenType': 'Bearer',
-          'user': {
-            'id': 'user-001',
-            'nama': 'Warga SapuLidi',
-            'noHp': '081234567890',
-            'role': 'WARGA',
-            'status': 'AKTIF',
-          },
+          'emailMasked': 'w***@example.com',
+          'purpose': 'REGISTRATION',
+          'expiresIn': 300,
         },
       });
 
       final result = await dataSource.register(
         nama: 'Warga SapuLidi',
         noHp: '081234567890',
+        email: 'WARGA@Example.COM',
         blokRumah: 'A',
         noRumah: '01',
         password: 'password123',
       );
 
-      expect(result.accessToken, 'register-token');
-      expect(result.tokenType, 'Bearer');
-      expect(result.user['nama'], 'Warga SapuLidi');
-
+      expect(result['emailMasked'], 'w***@example.com');
+      expect(result['purpose'], 'REGISTRATION');
+      expect(result['expiresIn'], 300);
       expect(adapter.requests.single.path, '/auth/register');
       expect(_requestData(adapter.requests.single), {
         'nama': 'Warga SapuLidi',
         'noHp': '081234567890',
+        'email': 'warga@example.com',
         'blokRumah': 'A',
         'noRumah': '01',
         'password': 'password123',
       });
     });
 
-    test('menolak registrasi jika server tidak memberikan access token',
-        () async {
+    test('menolak respons registrasi tanpa emailMasked', () async {
       adapter.enqueue({
         'success': true,
-        'data': {
-          'accessToken': '',
-          'tokenType': 'Bearer',
-          'user': {},
-        },
+        'message': 'Registrasi diproses.',
+        'data': {'expiresIn': 300},
       });
 
-      expect(
-        () => dataSource.register(
+      await expectLater(
+        dataSource.register(
           nama: 'Warga SapuLidi',
           noHp: '081234567890',
+          email: 'warga@example.com',
           blokRumah: 'A',
           noRumah: '01',
           password: 'password123',
@@ -95,27 +87,88 @@ void main() {
     });
   });
 
-  group('AuthRemoteDataSource - Login', () {
-    test('mengirim kredensial dan mengembalikan challenge OTP', () async {
+  group('AuthRemoteDataSource - OTP Registrasi', () {
+    test('meminta ulang OTP registrasi menggunakan nomor HP', () async {
       adapter.enqueue({
         'success': true,
-        'message': 'OTP diperlukan.',
+        'message': 'OTP berhasil dikirim.',
+        'emailMasked': 'w***@example.com',
+        'expiresIn': 300,
+      });
+
+      final result = await dataSource.requestRegistrationOtp(
+        noHp: '+6281234567890',
+      );
+
+      expect(result['emailMasked'], 'w***@example.com');
+      expect(result['expiresIn'], 300);
+      expect(adapter.requests.single.path, '/auth/otp/request');
+      expect(_requestData(adapter.requests.single), {
+        'noHp': '+6281234567890',
+        'purpose': 'REGISTRATION',
+      });
+    });
+
+    test('memverifikasi OTP registrasi dan menerima session', () async {
+      adapter.enqueue({
+        'success': true,
+        'message': 'Verifikasi OTP berhasil.',
         'data': {
-          'challengeId': 'challenge-001',
-          'phoneMasked': '0812****7890',
-          'expiresIn': 300,
+          'accessToken': 'registration-verified-token',
+          'tokenType': 'Bearer',
+          'user': {
+            'id': 'user-001',
+            'nama': 'Warga SapuLidi',
+            'role': 'WARGA',
+            'status': 'AKTIF',
+            'emailVerified': true,
+          },
         },
       });
 
-      final result = await dataSource.login(
+      final session = await dataSource.verifyRegistrationOtp(
+        noHp: '+6281234567890',
+        otp: '123456',
+      );
+
+      expect(session.accessToken, 'registration-verified-token');
+      expect(session.user['emailVerified'], true);
+      expect(adapter.requests.single.path, '/auth/otp/verify');
+      expect(_requestData(adapter.requests.single), {
+        'noHp': '+6281234567890',
+        'purpose': 'REGISTRATION',
+        'otp': '123456',
+      });
+    });
+  });
+
+  group('AuthRemoteDataSource - Login', () {
+    test('mengirim nomor HP dan password lalu menerima session langsung', () async {
+      adapter.enqueue({
+        'success': true,
+        'message': 'Login berhasil.',
+        'data': {
+          'accessToken': 'login-access-token',
+          'tokenType': 'Bearer',
+          'expiresIn': '7d',
+          'user': {
+            'id': 'user-001',
+            'nama': 'Warga SapuLidi',
+            'email': 'warga@example.com',
+            'emailVerified': true,
+            'role': 'WARGA',
+            'status': 'AKTIF',
+          },
+        },
+      });
+
+      final session = await dataSource.login(
         noHp: '081234567890',
         password: 'password123',
       );
 
-      expect(result['challengeId'], 'challenge-001');
-      expect(result['phoneMasked'], '0812****7890');
-      expect(result['expiresIn'], 300);
-
+      expect(session.accessToken, 'login-access-token');
+      expect(session.user['role'], 'WARGA');
       expect(adapter.requests.single.path, '/auth/login');
       expect(_requestData(adapter.requests.single), {
         'noHp': '081234567890',
@@ -123,15 +176,17 @@ void main() {
       });
     });
 
-    test('menolak login jika challengeId tidak tersedia', () async {
+    test('menolak login jika access token tidak dikembalikan', () async {
       adapter.enqueue({
         'success': true,
-        'message': 'Challenge tidak tersedia.',
-        'data': {},
+        'message': 'Login berhasil.',
+        'data': {
+          'user': {'id': 'user-001'},
+        },
       });
 
-      expect(
-        () => dataSource.login(
+      await expectLater(
+        dataSource.login(
           noHp: '081234567890',
           password: 'password123',
         ),
@@ -143,89 +198,19 @@ void main() {
       adapter.enqueue({
         'success': false,
         'message': 'Nomor HP atau password salah.',
-        'data': {},
       });
 
-      expect(
-        () => dataSource.login(
+      await expectLater(
+        dataSource.login(
           noHp: '081234567890',
           password: 'password-salah',
         ),
         throwsA(
           predicate(
-            (error) =>
-                error is Exception &&
-                error.toString().contains(
-                      'Nomor HP atau password salah.',
-                    ),
+            (error) => error is Exception &&
+                error.toString().contains('Nomor HP atau password salah.'),
           ),
         ),
-      );
-    });
-  });
-
-  group('AuthRemoteDataSource - OTP Login', () {
-    test('meminta OTP menggunakan challengeId', () async {
-      adapter.enqueue({
-        'success': true,
-        'message': 'OTP berhasil dikirim.',
-        'expiresIn': 300,
-      });
-
-      final expiresIn = await dataSource.requestOtp(
-        challengeId: 'challenge-001',
-      );
-
-      expect(expiresIn, 300);
-      expect(adapter.requests.single.path, '/auth/otp/request');
-      expect(_requestData(adapter.requests.single), {
-        'challengeId': 'challenge-001',
-      });
-    });
-
-    test('memverifikasi OTP dan mengembalikan session', () async {
-      adapter.enqueue({
-        'success': true,
-        'message': 'Verifikasi berhasil.',
-        'data': {
-          'accessToken': 'login-access-token',
-          'tokenType': 'Bearer',
-          'user': {
-            'id': 'user-001',
-            'nama': 'Warga SapuLidi',
-            'role': 'WARGA',
-            'status': 'AKTIF',
-          },
-        },
-      });
-
-      final result = await dataSource.verifyOtp(
-        challengeId: 'challenge-001',
-        otp: '123456',
-      );
-
-      expect(result.accessToken, 'login-access-token');
-      expect(result.user['role'], 'WARGA');
-
-      expect(adapter.requests.single.path, '/auth/otp/verify');
-      expect(_requestData(adapter.requests.single), {
-        'challengeId': 'challenge-001',
-        'otp': '123456',
-      });
-    });
-
-    test('menolak OTP jika server mengembalikan success false', () async {
-      adapter.enqueue({
-        'success': false,
-        'message': 'Kode OTP tidak valid.',
-      });
-
-      expect(
-        () => dataSource.verifyOtp(
-          challengeId: 'challenge-001',
-          otp: '000000',
-        ),
-        throwsA(isA<Exception>()),
       );
     });
   });
@@ -238,11 +223,11 @@ void main() {
         'expiresIn': 300,
       });
 
-      final expiresIn = await dataSource.requestPasswordResetOtp(
+      final result = await dataSource.requestPasswordResetOtp(
         noHp: '081234567890',
       );
 
-      expect(expiresIn, 300);
+      expect(result['expiresIn'], 300);
       expect(adapter.requests.single.path, '/auth/otp/request');
       expect(_requestData(adapter.requests.single), {
         'noHp': '081234567890',
@@ -331,8 +316,8 @@ void main() {
       adapter.enqueue('response tidak valid');
 
       expect(
-        () => dataSource.requestOtp(
-          challengeId: 'challenge-001',
+        () => dataSource.requestRegistrationOtp(
+          noHp: '+6281234567890',
         ),
         throwsA(isA<Exception>()),
       );

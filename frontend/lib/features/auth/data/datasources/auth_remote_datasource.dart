@@ -8,9 +8,12 @@ class AuthRemoteDataSource {
 
   final Dio _dio;
 
-  Future<AuthSessionModel> register({
+  /// Registrasi membuat akun dan langsung meminta OTP verifikasi email.
+  /// Session belum diterbitkan sampai OTP registrasi berhasil diverifikasi.
+  Future<Map<String, dynamic>> register({
     required String nama,
     required String noHp,
+    required String email,
     required String blokRumah,
     required String noRumah,
     required String password,
@@ -20,6 +23,7 @@ class AuthRemoteDataSource {
       data: {
         'nama': nama,
         'noHp': noHp,
+        'email': email.trim().toLowerCase(),
         'blokRumah': blokRumah,
         'noRumah': noRumah,
         'password': password,
@@ -27,26 +31,86 @@ class AuthRemoteDataSource {
     );
 
     final body = _readBody(response.data);
-    final data = _readData(body);
-
     if (body['success'] != true) {
       throw Exception(
         body['message']?.toString() ?? 'Pendaftaran warga gagal.',
       );
     }
 
-    final session = AuthSessionModel.fromJson(data);
-
-    if (session.accessToken.isEmpty) {
+    final data = _readData(body);
+    final emailMasked = data['emailMasked']?.toString() ?? '';
+    if (emailMasked.isEmpty) {
       throw Exception(
-        'Server tidak mengembalikan access token setelah registrasi.',
+        'Server belum mengembalikan alamat email tujuan verifikasi.',
       );
     }
 
+    return {
+      'emailMasked': emailMasked,
+      'expiresIn': _readExpiresIn(data['expiresIn']),
+      'purpose': data['purpose']?.toString() ?? 'REGISTRATION',
+    };
+  }
+
+  /// Mengirim ulang OTP verifikasi registrasi ketika pengguna meminta resend.
+  Future<Map<String, dynamic>> requestRegistrationOtp({
+    required String noHp,
+  }) async {
+    final response = await _dio.post(
+      ApiEndpoints.requestOtp,
+      data: {
+        'noHp': noHp,
+        'purpose': 'REGISTRATION',
+      },
+    );
+
+    final body = _readBody(response.data);
+    if (body['success'] != true) {
+      throw Exception(
+        body['message']?.toString() ?? 'Gagal mengirim ulang OTP registrasi.',
+      );
+    }
+
+    return {
+      'emailMasked': body['emailMasked']?.toString() ?? '',
+      'expiresIn': _readExpiresIn(body['expiresIn']),
+    };
+  }
+
+  /// Memverifikasi email pendaftaran dan menerima session setelah OTP valid.
+  Future<AuthSessionModel> verifyRegistrationOtp({
+    required String noHp,
+    required String otp,
+  }) async {
+    final response = await _dio.post(
+      ApiEndpoints.verifyOtp,
+      data: {
+        'noHp': noHp,
+        'purpose': 'REGISTRATION',
+        'otp': otp,
+      },
+    );
+
+    final body = _readBody(response.data);
+    if (body['success'] != true) {
+      throw Exception(
+        body['message']?.toString() ?? 'Verifikasi email pendaftaran gagal.',
+      );
+    }
+
+    final data = _readData(body);
+    final session = AuthSessionModel.fromJson(data);
+    if (session.accessToken.isEmpty) {
+      throw Exception(
+        'Server tidak mengembalikan access token setelah verifikasi email.',
+      );
+    }
     return session;
   }
 
-  Future<Map<String, dynamic>> login({
+  /// Login rutin: memvalidasi nomor HP dan password lalu menerima session.
+  /// Tidak ada OTP saat login. OTP hanya untuk registrasi dan reset password.
+  Future<AuthSessionModel> login({
     required String noHp,
     required String password,
   }) async {
@@ -59,79 +123,21 @@ class AuthRemoteDataSource {
     );
 
     final body = _readBody(response.data);
-    final data = _readData(body);
-
-    final challengeId = data['challengeId']?.toString();
-
-    if (body['success'] != true || challengeId == null || challengeId.isEmpty) {
-      throw Exception(
-        body['message']?.toString() ??
-            'Server tidak memberikan challenge verifikasi OTP.',
-      );
-    }
-
-    return {
-      'challengeId': challengeId,
-      'phoneMasked': data['phoneMasked']?.toString() ?? noHp,
-      'expiresIn': data['expiresIn'] ?? 300,
-    };
-  }
-
-  Future<int> requestOtp({
-    required String challengeId,
-  }) async {
-    final response = await _dio.post(
-      ApiEndpoints.requestOtp,
-      data: {
-        'challengeId': challengeId,
-      },
-    );
-
-    final body = _readBody(response.data);
-
     if (body['success'] != true) {
       throw Exception(
-        body['message']?.toString() ?? 'Gagal mengirim kode OTP.',
+        body['message']?.toString() ?? 'Login gagal. Periksa nomor HP dan password.',
       );
     }
 
-    return int.tryParse(body['expiresIn']?.toString() ?? '') ?? 300;
-  }
-
-  Future<AuthSessionModel> verifyOtp({
-    required String challengeId,
-    required String otp,
-  }) async {
-    final response = await _dio.post(
-      ApiEndpoints.verifyOtp,
-      data: {
-        'challengeId': challengeId,
-        'otp': otp,
-      },
-    );
-
-    final body = _readBody(response.data);
     final data = _readData(body);
-
-    if (body['success'] != true) {
-      throw Exception(
-        body['message']?.toString() ?? 'Verifikasi OTP gagal.',
-      );
-    }
-
     final session = AuthSessionModel.fromJson(data);
-
     if (session.accessToken.isEmpty) {
-      throw Exception(
-        'Access token tidak ditemukan setelah verifikasi OTP.',
-      );
+      throw Exception('Server tidak mengembalikan access token setelah login.');
     }
-
     return session;
   }
 
-  // Meminta OTP untuk proses reset password.
-  Future<int> requestPasswordResetOtp({
+  Future<Map<String, dynamic>> requestPasswordResetOtp({
     required String noHp,
   }) async {
     final response = await _dio.post(
@@ -143,7 +149,6 @@ class AuthRemoteDataSource {
     );
 
     final body = _readBody(response.data);
-
     if (body['success'] != true) {
       throw Exception(
         body['message']?.toString() ??
@@ -151,10 +156,12 @@ class AuthRemoteDataSource {
       );
     }
 
-    return int.tryParse(body['expiresIn']?.toString() ?? '') ?? 300;
+    return {
+      'expiresIn': _readExpiresIn(body['expiresIn']),
+      'emailMasked': body['emailMasked']?.toString() ?? '',
+    };
   }
 
-  // Memverifikasi OTP reset password dan mengambil resetToken.
   Future<String> verifyPasswordResetOtp({
     required String noHp,
     required String otp,
@@ -169,26 +176,20 @@ class AuthRemoteDataSource {
     );
 
     final body = _readBody(response.data);
-    final data = _readData(body);
-
     if (body['success'] != true) {
       throw Exception(
         body['message']?.toString() ?? 'Verifikasi OTP reset password gagal.',
       );
     }
 
+    final data = _readData(body);
     final resetToken = data['resetToken']?.toString();
-
     if (resetToken == null || resetToken.isEmpty) {
-      throw Exception(
-        'Server tidak mengembalikan token untuk reset password.',
-      );
+      throw Exception('Server tidak mengembalikan token untuk reset password.');
     }
-
     return resetToken;
   }
 
-  // Mengirim password baru menggunakan resetToken.
   Future<void> resetPassword({
     required String resetToken,
     required String newPassword,
@@ -202,7 +203,6 @@ class AuthRemoteDataSource {
     );
 
     final body = _readBody(response.data);
-
     if (body['success'] != true) {
       throw Exception(
         body['message']?.toString() ?? 'Password gagal diperbarui.',
@@ -210,23 +210,18 @@ class AuthRemoteDataSource {
     }
   }
 
-  Map<String, dynamic> _readBody(dynamic responseData) {
-    if (responseData is Map<String, dynamic>) {
-      return responseData;
-    }
+  int _readExpiresIn(dynamic value) {
+    return int.tryParse(value?.toString() ?? '') ?? 300;
+  }
 
+  Map<String, dynamic> _readBody(dynamic responseData) {
+    if (responseData is Map<String, dynamic>) return responseData;
     throw Exception('Format respons server tidak valid.');
   }
 
-  Map<String, dynamic> _readData(
-    Map<String, dynamic> body,
-  ) {
+  Map<String, dynamic> _readData(Map<String, dynamic> body) {
     final data = body['data'];
-
-    if (data is Map<String, dynamic>) {
-      return data;
-    }
-
+    if (data is Map<String, dynamic>) return data;
     throw Exception('Data respons server tidak ditemukan.');
   }
 }

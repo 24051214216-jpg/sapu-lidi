@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/network/dio_client.dart';
-import '../../../../core/storage/secure_storage.dart';
 import '../../../../core/widgets/app_primary_button.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
+import 'otp_verification_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -25,13 +25,13 @@ class _RegisterPageState extends State<RegisterPage> {
 
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
   final _houseNumberController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
   late final Dio _dio;
   late final AuthRemoteDataSource _authRemoteDataSource;
-  final SecureStorage _secureStorage = SecureStorage();
 
   String? _selectedBlock;
 
@@ -60,6 +60,7 @@ class _RegisterPageState extends State<RegisterPage> {
     _passwordController.removeListener(_refreshPasswordStrength);
     _nameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     _houseNumberController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -157,6 +158,24 @@ class _RegisterPageState extends State<RegisterPage> {
     return null;
   }
 
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+
+    if (email.isEmpty) {
+      return 'Email wajib diisi';
+    }
+
+    if (email.length > 254) {
+      return 'Email maksimal 254 karakter';
+    }
+
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      return 'Masukkan alamat email yang valid';
+    }
+
+    return null;
+  }
+
   String? _validateBlock(String? value) {
     if (value == null || value.isEmpty) {
       return 'Silakan pilih blok rumah';
@@ -234,7 +253,6 @@ class _RegisterPageState extends State<RegisterPage> {
     FocusScope.of(context).unfocus();
 
     final isValid = _formKey.currentState?.validate() ?? false;
-
     if (!isValid) return;
 
     if (!_agreementAccepted) {
@@ -245,108 +263,36 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => _isLoading = true);
 
     try {
-      final session = await _authRemoteDataSource.register(
+      final normalizedPhone = _normalizePhoneNumber(_phoneController.text);
+      final result = await _authRemoteDataSource.register(
         nama: _nameController.text.trim(),
-        noHp: _normalizePhoneNumber(_phoneController.text),
+        noHp: normalizedPhone,
+        email: _emailController.text.trim().toLowerCase(),
         blokRumah: _selectedBlock!,
         noRumah: _houseNumberController.text.trim(),
         password: _passwordController.text,
       );
 
-      final role = session.user['role']?.toString().toUpperCase();
-      final status = session.user['status']?.toString().toUpperCase();
-
-      if (role != 'WARGA' || status != 'AKTIF') {
+      final emailMasked = result['emailMasked']?.toString() ?? '';
+      if (emailMasked.isEmpty) {
         throw Exception(
-          'Pendaftaran tersimpan, tetapi server tidak mengembalikan '
-          'status akun AKTIF. Silakan hubungi administrator.',
+          'Pendaftaran tersimpan, tetapi alamat email tujuan OTP tidak diterima.',
         );
       }
-
-      if (session.accessToken.isEmpty) {
-        throw Exception(
-          'Pendaftaran berhasil, tetapi access token tidak diterima.',
-        );
-      }
-
-      await _secureStorage.saveAccessToken(session.accessToken);
 
       if (!mounted) return;
 
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 66,
-                  height: 66,
-                  decoration: const BoxDecoration(
-                    color: _greenLight,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.verified_rounded,
-                    color: _green,
-                    size: 38,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'Pendaftaran Berhasil',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: _text,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Akun warga Anda berhasil dibuat dan sudah AKTIF. '
-                  'Sesi autentikasi juga telah disimpan dengan aman. '
-                  'Anda tidak perlu menunggu persetujuan RT.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    height: 1.6,
-                    color: _muted,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext);
-                      Navigator.pop(context);
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _green,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
-                    child: Text(
-                      'Selesai',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+      // OTP sudah dibuat dan dikirim oleh endpoint /auth/register.
+      // Halaman OTP tidak boleh meminta OTP awal sekali lagi.
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OtpVerificationPage(
+            noHp: normalizedPhone,
+            emailMasked: emailMasked,
+            expiresIn: int.tryParse(result['expiresIn'].toString()) ?? 300,
+          ),
+        ),
       );
     } on DioException catch (error) {
       final responseData = error.response?.data;
@@ -592,6 +538,16 @@ class _RegisterPageState extends State<RegisterPage> {
             _fieldLabel('Nomor WhatsApp Aktif'),
             const SizedBox(height: 8),
             _buildPhoneField(),
+            const SizedBox(height: 17),
+            _fieldLabel('Alamat Email Aktif'),
+            const SizedBox(height: 8),
+            _buildTextField(
+              controller: _emailController,
+              hint: 'contoh@email.com',
+              icon: Icons.email_outlined,
+              validator: _validateEmail,
+              keyboardType: TextInputType.emailAddress,
+            ),
             const SizedBox(height: 17),
             _fieldLabel('Blok Rumah'),
             const SizedBox(height: 8),

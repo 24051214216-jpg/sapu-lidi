@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/storage/secure_storage.dart';
+import '../../../home/presentation/pages/main_shell_page.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import 'forgot_password_page.dart';
-import 'otp_verification_page.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -28,6 +29,7 @@ class _LoginPageState extends State<LoginPage> {
 
   late final Dio _dio;
   late final AuthRemoteDataSource _authDataSource;
+  final SecureStorage _secureStorage = SecureStorage();
 
   bool _rememberMe = false;
   bool _obscurePassword = true;
@@ -81,47 +83,30 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
 
     try {
-      final phone = _normalizePhone(
-        _phoneController.text,
-      );
-
-      final result = await _authDataSource.login(
-        noHp: phone,
+      final session = await _authDataSource.login(
+        noHp: _normalizePhone(_phoneController.text),
         password: _passwordController.text,
       );
 
+      // Simpan token dan profil secara otomatis; pengguna tidak perlu
+      // memasukkan atau menunggu kode OTP pada login rutin.
+      await _secureStorage.saveAccessToken(session.accessToken);
+      await _secureStorage.saveUser(session.user);
+
       if (!mounted) return;
 
-      final verified = await Navigator.push<bool>(
-        context,
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (_) => OtpVerificationPage(
-            challengeId: result['challengeId'] as String,
-            phoneNumber: result['phoneMasked'] as String,
-            expiresIn: int.tryParse(
-                  result['expiresIn'].toString(),
-                ) ??
-                300,
-          ),
+          builder: (_) => const MainShellPage(),
         ),
+        (route) => false,
       );
-
-      if (!mounted) return;
-
-      if (verified == true) {
-        _showMessage(
-          'Verifikasi berhasil. Sesi autentikasi telah disimpan.',
-        );
-      }
     } on DioException catch (error) {
       final responseData = error.response?.data;
-
-      final message =
-          responseData is Map ? responseData['message']?.toString() : null;
-
-      _showMessage(
-        message ?? 'Tidak dapat terhubung ke server.',
-      );
+      final message = responseData is Map
+          ? responseData['message']?.toString()
+          : null;
+      _showMessage(message ?? 'Tidak dapat terhubung ke server.');
     } catch (error) {
       _showMessage(
         error.toString().replaceFirst('Exception: ', ''),
@@ -664,7 +649,7 @@ class _LoginPageState extends State<LoginPage> {
           Expanded(
             child: Text(
               'Keamanan akun dilindungi dengan verifikasi dua langkah. '
-              'Setelah password benar, kode OTP akan dikirim ke nomor HP terdaftar.',
+              'Setelah password benar, kode OTP akan dikirim ke email yang terdaftar pada akun.',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 height: 1.6,

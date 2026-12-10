@@ -31,6 +31,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   bool _otpSent = false;
 
   int _expiresIn = 300;
+  String _emailMasked = '';
 
   @override
   void initState() {
@@ -100,20 +101,22 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     try {
       final noHp = _normalizePhone(_phoneController.text);
 
-      final expiresIn = await _authRemoteDataSource.requestPasswordResetOtp(
+      final result = await _authRemoteDataSource.requestPasswordResetOtp(
         noHp: noHp,
       );
+      final expiresIn = result['expiresIn'] as int;
 
       if (!mounted) return;
 
       setState(() {
         _expiresIn = expiresIn;
+        _emailMasked = result['emailMasked']?.toString() ?? '';
         _otpSent = true;
         _isLoading = false;
       });
 
       _showMessage(
-        'Jika nomor terdaftar, kode OTP akan dikirim melalui WhatsApp.',
+        'Jika nomor terdaftar, kode OTP akan dikirim ke email akun.',
       );
     } catch (error) {
       if (!mounted) return;
@@ -131,19 +134,23 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     try {
       final noHp = _normalizePhone(_phoneController.text);
 
-      final expiresIn = await _authRemoteDataSource.requestPasswordResetOtp(
+      final result = await _authRemoteDataSource.requestPasswordResetOtp(
         noHp: noHp,
       );
+      final expiresIn = result['expiresIn'] as int;
 
       if (!mounted) return;
 
       setState(() {
         _expiresIn = expiresIn;
+        _emailMasked = result['emailMasked']?.toString() ?? _emailMasked;
         _otpController.clear();
         _isLoading = false;
       });
 
-      _showMessage('Permintaan OTP berhasil diproses.');
+      _showMessage(_emailMasked.isEmpty
+          ? 'Permintaan OTP berhasil diproses.'
+          : 'Kode OTP dikirim ke $_emailMasked.');
     } catch (error) {
       if (!mounted) return;
 
@@ -256,7 +263,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               const SizedBox(height: 10),
               Text(
                 _otpSent
-                    ? 'Masukkan kode OTP 6 digit yang dikirimkan ke WhatsApp Anda untuk melanjutkan pengaturan ulang password.'
+                    ? 'Masukkan kode OTP 6 digit yang dikirimkan ke email akun Anda untuk melanjutkan pengaturan ulang password.'
                     : 'Jangan khawatir! Masukkan nomor HP yang terdaftar. Kami akan membantu Anda mengatur ulang kata sandi.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
@@ -454,7 +461,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    'WhatsApp Aktif',
+                    'Email Terdaftar',
                     style: GoogleFonts.inter(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -466,6 +473,17 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             ),
             const SizedBox(height: 10),
             _buildPhoneField(),
+            if (_otpSent && _emailMasked.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Kode dikirim ke $_emailMasked',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: _green,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             if (_otpSent) ...[
               const SizedBox(height: 22),
               Text(
@@ -644,7 +662,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Kode OTP untuk mengatur ulang password akan dikirim melalui WhatsApp. Masukkan kode tersebut untuk melanjutkan.',
+              'Kode OTP untuk mengatur ulang password akan dikirim ke email yang terdaftar pada akun. Masukkan kode tersebut untuk melanjutkan.',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 height: 1.6,
