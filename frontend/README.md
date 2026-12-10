@@ -10,8 +10,11 @@ flutter pub get
 flutter run -d chrome --web-port 5000
 flutter analyze
 flutter test
-flutter build web
+flutter build web --no-wasm-dry-run
 ```
+
+`--no-wasm-dry-run` dipakai karena `flutter_secure_storage_web` belum mendukung
+WebAssembly; build JavaScript biasa tetap berjalan normal.
 
 Base URL API dapat diubah tanpa mengedit kode:
 
