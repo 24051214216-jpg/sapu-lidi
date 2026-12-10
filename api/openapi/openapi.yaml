@@ -167,10 +167,7 @@ paths:
                 properties:
                   success: { type: boolean }
                   message: { type: string }
-                  data:
-                    type: object
-                    properties:
-                      user: { $ref: '#/components/schemas/User' }
+                  data: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /finance/summary:
     get:

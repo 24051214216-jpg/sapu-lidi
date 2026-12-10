@@ -11,7 +11,7 @@ Base URL: `http://localhost:3000/api/v1`
 | POST | `/auth/otp/request` | `noHp`, `purpose` (`REGISTRATION`/`RESET_PASSWORD`) | - | 200, `data.expiresIn`, `data.emailMasked` |
 | POST | `/auth/otp/verify` | `noHp`, `purpose`, `otp` | - | 200; `REGISTRATION` mengembalikan `accessToken` dan `user`, `RESET_PASSWORD` mengembalikan `resetToken` |
 | POST | `/auth/password/reset` | `resetToken`, `newPassword` | - | 200 |
-| GET | `/auth/me` | - | Bearer | 200, `data.user` |
+| GET | `/auth/me` | - | Bearer | 200, `data` berisi objek user langsung |
 
 Catatan bisnis:
 
