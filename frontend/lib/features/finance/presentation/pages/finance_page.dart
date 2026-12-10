@@ -1,7 +1,12 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class FinancePage extends StatelessWidget {
+import '../../../../core/network/dio_client.dart';
+import '../../data/datasources/finance_remote_datasource.dart';
+import '../../data/models/finance_summary_model.dart';
+
+class FinancePage extends StatefulWidget {
   const FinancePage({
     super.key,
     required this.user,
@@ -9,6 +14,11 @@ class FinancePage extends StatelessWidget {
 
   final Map<String, dynamic> user;
 
+  @override
+  State<FinancePage> createState() => _FinancePageState();
+}
+
+class _FinancePageState extends State<FinancePage> {
   static const Color _green = Color(0xFF006130);
   static const Color _greenLight = Color(0xFF107C41);
   static const Color _background = Color(0xFFFAF8FF);
@@ -17,6 +27,77 @@ class FinancePage extends StatelessWidget {
   static const Color _line = Color(0xFFE7EAF2);
   static const Color _softGreen = Color(0xFFE8F8ED);
   static const Color _softBlue = Color(0xFFEAF3FF);
+
+  late final FinanceRemoteDataSource _financeDataSource;
+  FinanceSummary? _summary;
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  Map<String, dynamic> get user => widget.user;
+
+  @override
+  void initState() {
+    super.initState();
+    _financeDataSource = FinanceRemoteDataSource(DioClient.create());
+    _loadSummary();
+  }
+
+  Future<void> _loadSummary() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final summary = await _financeDataSource.getSummary();
+
+      if (!mounted) return;
+
+      setState(() {
+        _summary = summary;
+        _isLoading = false;
+      });
+    } on DioException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = _messageFromDioError(error);
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Data keuangan belum dapat dimuat. '
+            'Periksa koneksi lalu coba lagi.';
+      });
+    }
+  }
+
+  String _messageFromDioError(DioException error) {
+    final statusCode = error.response?.statusCode;
+    final serverMessage = error.response?.data is Map
+        ? (error.response?.data['message']?.toString())
+        : null;
+
+    if (statusCode == 401) {
+      return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+    }
+
+    if (serverMessage != null && serverMessage.isNotEmpty) {
+      return serverMessage;
+    }
+
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError) {
+      return 'Tidak dapat terhubung ke server SapuLidi. '
+          'Pastikan backend berjalan lalu coba lagi.';
+    }
+
+    return 'Data keuangan belum dapat dimuat. Silakan coba lagi.';
+  }
 
   String _userValue(String key) {
     final value = user[key]?.toString().trim();
@@ -157,21 +238,130 @@ class FinancePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: _background,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(13, 14, 13, 28),
+      child: RefreshIndicator(
+        color: _green,
+        onRefresh: _loadSummary,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(13, 14, 13, 28),
+          children: [
+            _buildCommunityCard(),
+            const SizedBox(height: 15),
+            if (_isLoading)
+              _buildLoadingCard()
+            else if (_errorMessage != null)
+              _buildErrorCard()
+            else ...[
+              _buildBillCard(context),
+              const SizedBox(height: 15),
+              _buildCashTransparencyCard(context),
+              const SizedBox(height: 17),
+              _buildPaymentHistory(),
+            ],
+            const SizedBox(height: 17),
+            _buildHelpCard(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: _cardDecoration(),
+      child: Column(
         children: [
-          _buildCommunityCard(),
-          const SizedBox(height: 15),
-          _buildBillCard(context),
-          const SizedBox(height: 15),
-          _buildCashTransparencyCard(context),
-          const SizedBox(height: 17),
-          _buildPaymentHistory(),
-          const SizedBox(height: 17),
-          _buildHelpCard(context),
+          const SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: _green,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Memuat data keuangan...',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: _muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Widget _buildErrorCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: _cardDecoration(),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.cloud_off_rounded,
+            color: Color(0xFFB54708),
+            size: 32,
+          ),
+          const SizedBox(height: 9),
+          Text(
+            'Data keuangan belum tersedia',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: _text,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            _errorMessage ?? 'Silakan coba lagi.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              height: 1.5,
+              color: _muted,
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _loadSummary,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _green,
+              side: const BorderSide(color: _green),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+              ),
+            ),
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: Text(
+              'Coba lagi',
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatRupiah(num value) {
+    final digits = value.round().abs().toString();
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) {
+        buffer.write('.');
+      }
+      buffer.write(digits[i]);
+    }
+
+    final sign = value < 0 ? '-' : '';
+    return '${sign}Rp $buffer';
   }
 
   // ============================================================
@@ -291,6 +481,10 @@ class FinancePage extends StatelessWidget {
   // ============================================================
 
   Widget _buildBillCard(BuildContext context) {
+    final summary = _summary;
+    final aktif = summary?.tagihanAktif;
+    final tagihan = summary?.tagihan ?? const <InvoiceSummary>[];
+
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: _cardDecoration(radius: 23),
@@ -319,7 +513,7 @@ class FinancePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Belum tersedia',
+                      aktif?.periode ?? 'Tidak ada tagihan aktif',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -329,11 +523,18 @@ class FinancePage extends StatelessWidget {
                   ],
                 ),
               ),
-              _statusChip(
-                label: 'Belum tersedia',
-                color: const Color(0xFFFFF3DB),
-                textColor: const Color(0xFF966000),
-              ),
+              if (aktif != null)
+                _statusChip(
+                  label: aktif.statusLabel,
+                  color: _invoiceChipColor(aktif.status),
+                  textColor: _invoiceChipTextColor(aktif.status),
+                )
+              else
+                _statusChip(
+                  label: 'Lunas semua',
+                  color: const Color(0xFFE8F8ED),
+                  textColor: const Color(0xFF0B7A3B),
+                ),
             ],
           ),
           const SizedBox(height: 15),
@@ -370,7 +571,7 @@ class FinancePage extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        'Jatuh Tempo: Belum ditentukan',
+                        '${tagihan.length} tagihan tercatat',
                         style: GoogleFonts.inter(
                           fontSize: 8,
                           fontWeight: FontWeight.w700,
@@ -382,7 +583,9 @@ class FinancePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 9),
                 Text(
-                  'Belum tersedia',
+                  aktif == null
+                      ? _formatRupiah(0)
+                      : _formatRupiah(aktif.totalTagihan),
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 21,
                     fontWeight: FontWeight.w800,
@@ -391,7 +594,9 @@ class FinancePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Nominal tagihan akan ditampilkan setelah data tersedia.',
+                  aktif == null
+                      ? 'Semua tagihan iuran sudah lunas.'
+                      : 'Tagihan ${aktif.periode} • ${aktif.statusLabel}',
                   style: GoogleFonts.inter(
                     fontSize: 9,
                     color: _muted,
@@ -412,13 +617,22 @@ class FinancePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 9),
-          _emptyInformation(
-            icon: Icons.receipt_long_outlined,
-            title: 'Rincian iuran belum tersedia',
-            description:
-                'Informasi jenis iuran dan nominalnya akan ditampilkan di sini.',
-          ),
-          const SizedBox(height: 14),
+          if (tagihan.isEmpty)
+            _emptyInformation(
+              icon: Icons.receipt_long_outlined,
+              title: 'Belum ada tagihan iuran',
+              description:
+                  'Tagihan akan muncul di sini setelah bendahara '
+                  'menerbitkannya.',
+            )
+          else
+            ...tagihan.take(3).map(
+                  (invoice) => Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: _invoiceRow(invoice),
+                  ),
+                ),
+          const SizedBox(height: 7),
 
           // Rekening resmi.
           Container(
@@ -514,9 +728,9 @@ class FinancePage extends StatelessWidget {
                 _showUnavailableDialog(
                   context,
                   title: 'Unggah Bukti Transfer',
-                  message: 'Fitur unggah bukti transfer belum tersedia. '
-                      'Fitur ini akan diaktifkan setelah layanan '
-                      'keuangan terhubung.',
+                  message: 'Unggah bukti transfer belum tersedia pada versi ini. '
+                      'Untuk sementara, setorkan pembayaran langsung ke '
+                      'bendahara RT.',
                 );
               },
               style: FilledButton.styleFrom(
@@ -549,6 +763,8 @@ class FinancePage extends StatelessWidget {
   // ============================================================
 
   Widget _buildCashTransparencyCard(BuildContext context) {
+    final kas = _summary?.kas;
+
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: _cardDecoration(radius: 22),
@@ -595,7 +811,7 @@ class FinancePage extends StatelessWidget {
                 ),
               ),
               _statusChip(
-                label: 'Belum tersedia',
+                label: 'Kas RT',
                 color: const Color(0xFFEAF3FF),
                 textColor: const Color(0xFF2678B9),
               ),
@@ -608,6 +824,7 @@ class FinancePage extends StatelessWidget {
                 child: _cashMetric(
                   icon: Icons.south_rounded,
                   label: 'Masuk',
+                  value: kas == null ? '-' : _formatRupiah(kas.totalMasuk),
                 ),
               ),
               const SizedBox(width: 9),
@@ -615,13 +832,14 @@ class FinancePage extends StatelessWidget {
                 child: _cashMetric(
                   icon: Icons.north_rounded,
                   label: 'Keluar',
+                  value: kas == null ? '-' : _formatRupiah(kas.totalKeluar),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 11),
 
-          // Ringkasan kas tanpa angka rekaan.
+          // Saldo kas lingkungan.
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(13),
@@ -650,7 +868,7 @@ class FinancePage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ringkasan Kas Lingkungan',
+                        'Saldo Kas Lingkungan',
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -659,11 +877,13 @@ class FinancePage extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Data pemasukan dan pengeluaran belum tersedia.',
-                        style: GoogleFonts.inter(
-                          fontSize: 9,
-                          height: 1.4,
-                          color: _muted,
+                        kas == null
+                            ? 'Data kas belum tersedia.'
+                            : _formatRupiah(kas.saldo),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: _green,
                         ),
                       ),
                     ],
@@ -683,7 +903,8 @@ class FinancePage extends StatelessWidget {
                   context,
                   title: 'Laporan Kas RT',
                   message: 'Unduhan PDF laporan kas belum tersedia '
-                      'karena data keuangan belum terhubung.',
+                      'pada versi ini. Ringkasan kas tetap dapat dilihat '
+                      'langsung di halaman ini.',
                 );
               },
               style: OutlinedButton.styleFrom(
@@ -715,6 +936,7 @@ class FinancePage extends StatelessWidget {
   Widget _cashMetric({
     required IconData icon,
     required String label,
+    required String value,
   }) {
     return Container(
       padding: const EdgeInsets.all(11),
@@ -745,7 +967,7 @@ class FinancePage extends StatelessWidget {
           ),
           const SizedBox(height: 7),
           Text(
-            'Belum tersedia',
+            value,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -762,6 +984,9 @@ class FinancePage extends StatelessWidget {
   // ============================================================
 
   Widget _buildPaymentHistory() {
+    final pembayaran =
+        _summary?.pembayaran ?? const <PaymentSummary>[];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -776,7 +1001,7 @@ class FinancePage extends StatelessWidget {
                 ),
               ),
               Text(
-                'Belum tersedia',
+                '${pembayaran.length} transaksi',
                 style: GoogleFonts.inter(
                   fontSize: 9,
                   color: _green,
@@ -788,17 +1013,155 @@ class FinancePage extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Container(
-          padding: const EdgeInsets.all(17),
+          padding: const EdgeInsets.all(13),
           decoration: _cardDecoration(radius: 18),
-          child: _emptyInformation(
-            icon: Icons.receipt_long_outlined,
-            title: 'Riwayat pembayaran belum tersedia',
-            description: 'Riwayat pembayaran iuran warga akan ditampilkan '
-                'setelah data transaksi tersedia.',
-          ),
+          child: pembayaran.isEmpty
+              ? _emptyInformation(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Belum ada pembayaran',
+                  description: 'Riwayat pembayaran iuran akan muncul di sini '
+                      'setelah kamu mengirim bukti transfer.',
+                )
+              : Column(
+                  children: pembayaran
+                      .map(
+                        (payment) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _paymentRow(payment),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
         ),
       ],
     );
+  }
+
+  Widget _invoiceRow(InvoiceSummary invoice) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8F9FC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _line),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.receipt_long_rounded,
+            size: 16,
+            color: _green,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              invoice.periode,
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: _text,
+              ),
+            ),
+          ),
+          Text(
+            _formatRupiah(invoice.totalTagihan),
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: _text,
+            ),
+          ),
+          const SizedBox(width: 8),
+          _statusChip(
+            label: invoice.statusLabel,
+            color: _invoiceChipColor(invoice.status),
+            textColor: _invoiceChipTextColor(invoice.status),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paymentRow(PaymentSummary payment) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8F9FC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _line),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 33,
+            height: 33,
+            decoration: const BoxDecoration(
+              color: _softGreen,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.payments_rounded,
+              size: 17,
+              color: _greenLight,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Iuran ${payment.periode}',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: _text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  payment.statusLabel,
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    color: _muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            _formatRupiah(payment.jumlah),
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: _text,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _invoiceChipColor(String status) {
+    switch (status) {
+      case 'LUNAS':
+        return const Color(0xFFE8F8ED);
+      case 'MENUNGGU_VERIFIKASI':
+        return const Color(0xFFFFF3DB);
+      default:
+        return const Color(0xFFFDECEC);
+    }
+  }
+
+  Color _invoiceChipTextColor(String status) {
+    switch (status) {
+      case 'LUNAS':
+        return const Color(0xFF0B7A3B);
+      case 'MENUNGGU_VERIFIKASI':
+        return const Color(0xFF966000);
+      default:
+        return const Color(0xFFB42318);
+    }
   }
 
   // ============================================================

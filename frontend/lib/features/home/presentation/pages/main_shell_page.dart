@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/secure_storage.dart';
 import '../../../auth/data/datasources/auth_profile_remote_datasource.dart';
+import '../../../finance/data/datasources/finance_remote_datasource.dart';
+import '../../../finance/data/models/finance_summary_model.dart';
 import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../finance/presentation/pages/finance_page.dart';
 import '../../../inventory/presentation/pages/inventory_catalog_page.dart';
@@ -37,6 +39,7 @@ class _MainShellPageState extends State<MainShellPage> {
 
   int _selectedIndex = 0;
   Map<String, dynamic> _user = <String, dynamic>{};
+  FinanceSummary? _financeSummary;
   bool _isLoading = true;
 
   @override
@@ -74,6 +77,10 @@ class _MainShellPageState extends State<MainShellPage> {
         DioClient.create(storage: _storage),
       );
 
+      // Ringkasan keuangan dimuat terpisah agar kegagalannya tidak
+      // menghalangi tampilnya profil warga.
+      _loadFinanceSummary();
+
       final latestUser = await profileDataSource.getCurrentUser();
 
       // 4. Memperbarui data profil lokal.
@@ -106,6 +113,27 @@ class _MainShellPageState extends State<MainShellPage> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  // ============================================================
+  // RINGKASAN KEUANGAN UNTUK DASHBOARD
+  // ============================================================
+
+  Future<void> _loadFinanceSummary() async {
+    try {
+      final summary = await FinanceRemoteDataSource(
+        DioClient.create(storage: _storage),
+      ).getSummary();
+
+      if (!mounted) return;
+
+      setState(() {
+        _financeSummary = summary;
+      });
+    } catch (_) {
+      // Kartu keuangan tetap menampilkan status belum tersedia tanpa
+      // mengganggu bagian dashboard lainnya.
     }
   }
 
@@ -283,6 +311,7 @@ class _MainShellPageState extends State<MainShellPage> {
       case 0:
         return HomePage(
           user: _user,
+          financeSummary: _financeSummary,
           onNavigate: _navigateTo,
           onSos: _openSosPage,
           onOpenBerita: _openBerita,
@@ -308,6 +337,7 @@ class _MainShellPageState extends State<MainShellPage> {
       default:
         return HomePage(
           user: _user,
+          financeSummary: _financeSummary,
           onNavigate: _navigateTo,
           onSos: _openSosPage,
           onOpenBerita: _openBerita,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../finance/data/models/finance_summary_model.dart';
+
 class HomePage extends StatelessWidget {
   const HomePage({
     super.key,
@@ -8,9 +10,11 @@ class HomePage extends StatelessWidget {
     required this.onNavigate,
     required this.onSos,
     required this.onOpenBerita, // ✅ Tambahan parameter
+    this.financeSummary,
   });
 
   final Map<String, dynamic> user;
+  final FinanceSummary? financeSummary;
   final ValueChanged<int> onNavigate;
   final VoidCallback onSos;
   final VoidCallback onOpenBerita; // ✅ Tambahan properti
@@ -45,6 +49,21 @@ class HomePage extends StatelessWidget {
   String get _status {
     final value = user['status']?.toString().trim();
     return value == null || value.isEmpty ? 'Status belum tersedia' : value;
+  }
+
+  String _formatRupiah(num value) {
+    final digits = value.round().abs().toString();
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) {
+        buffer.write('.');
+      }
+      buffer.write(digits[i]);
+    }
+
+    final sign = value < 0 ? '-' : '';
+    return '${sign}Rp $buffer';
   }
 
   @override
@@ -539,7 +558,9 @@ class HomePage extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Belum tersedia',
+                        financeSummary == null
+                            ? 'Belum tersedia'
+                            : _formatRupiah(financeSummary!.kas.saldo),
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -577,7 +598,10 @@ class HomePage extends StatelessWidget {
                 ),
               ),
               Text(
-                'Belum tersedia',
+                financeSummary?.tagihanAktif == null
+                    ? 'Semua lunas'
+                    : '${financeSummary!.tagihanAktif!.periode} • '
+                        '${financeSummary!.tagihanAktif!.statusLabel}',
                 style: GoogleFonts.inter(
                   fontSize: 9,
                   color: _muted,

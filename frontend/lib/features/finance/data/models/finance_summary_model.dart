@@ -1,0 +1,152 @@
+/// Model ringkasan keuangan warga dari `GET /finance/summary`.
+class FinanceSummary {
+  const FinanceSummary({
+    required this.kas,
+    required this.tagihanAktif,
+    required this.tagihan,
+    required this.pembayaran,
+  });
+
+  final CashSummary kas;
+  final InvoiceSummary? tagihanAktif;
+  final List<InvoiceSummary> tagihan;
+  final List<PaymentSummary> pembayaran;
+
+  factory FinanceSummary.fromJson(Map<String, dynamic> json) {
+    final kasJson = json['kas'];
+
+    if (kasJson is! Map) {
+      throw const FormatException('Ringkasan kas tidak ditemukan.');
+    }
+
+    final tagihanJson = json['tagihan'];
+    final pembayaranJson = json['pembayaran'];
+
+    return FinanceSummary(
+      kas: CashSummary.fromJson(Map<String, dynamic>.from(kasJson)),
+      tagihanAktif: json['tagihanAktif'] is Map
+          ? InvoiceSummary.fromJson(
+              Map<String, dynamic>.from(json['tagihanAktif'] as Map),
+            )
+          : null,
+      tagihan: tagihanJson is List
+          ? tagihanJson
+              .whereType<Map>()
+              .map(
+                (item) => InvoiceSummary.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              )
+              .toList(growable: false)
+          : const <InvoiceSummary>[],
+      pembayaran: pembayaranJson is List
+          ? pembayaranJson
+              .whereType<Map>()
+              .map(
+                (item) => PaymentSummary.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              )
+              .toList(growable: false)
+          : const <PaymentSummary>[],
+    );
+  }
+}
+
+class CashSummary {
+  const CashSummary({
+    required this.saldo,
+    required this.totalMasuk,
+    required this.totalKeluar,
+  });
+
+  final double saldo;
+  final double totalMasuk;
+  final double totalKeluar;
+
+  factory CashSummary.fromJson(Map<String, dynamic> json) {
+    return CashSummary(
+      saldo: _toDouble(json['saldo']),
+      totalMasuk: _toDouble(json['totalMasuk']),
+      totalKeluar: _toDouble(json['totalKeluar']),
+    );
+  }
+}
+
+class InvoiceSummary {
+  const InvoiceSummary({
+    required this.id,
+    required this.bulan,
+    required this.tahun,
+    required this.periode,
+    required this.totalTagihan,
+    required this.status,
+    required this.statusLabel,
+  });
+
+  final String id;
+  final int bulan;
+  final int tahun;
+  final String periode;
+  final double totalTagihan;
+  final String status;
+  final String statusLabel;
+
+  bool get isLunas => status == 'LUNAS';
+
+  factory InvoiceSummary.fromJson(Map<String, dynamic> json) {
+    return InvoiceSummary(
+      id: (json['id'] ?? '').toString(),
+      bulan: _toInt(json['bulan']),
+      tahun: _toInt(json['tahun']),
+      periode: (json['periode'] ?? '').toString(),
+      totalTagihan: _toDouble(json['totalTagihan']),
+      status: (json['status'] ?? '').toString(),
+      statusLabel: (json['statusLabel'] ?? json['status'] ?? '').toString(),
+    );
+  }
+}
+
+class PaymentSummary {
+  const PaymentSummary({
+    required this.id,
+    required this.invoiceId,
+    required this.periode,
+    required this.jumlah,
+    required this.status,
+    required this.statusLabel,
+    this.createdAt,
+  });
+
+  final String id;
+  final String invoiceId;
+  final String periode;
+  final double jumlah;
+  final String status;
+  final String statusLabel;
+  final DateTime? createdAt;
+
+  factory PaymentSummary.fromJson(Map<String, dynamic> json) {
+    return PaymentSummary(
+      id: (json['id'] ?? '').toString(),
+      invoiceId: (json['invoiceId'] ?? '').toString(),
+      periode: (json['periode'] ?? '').toString(),
+      jumlah: _toDouble(json['jumlah']),
+      status: (json['status'] ?? '').toString(),
+      statusLabel: (json['statusLabel'] ?? json['status'] ?? '').toString(),
+      createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()),
+    );
+  }
+}
+
+double _toDouble(Object? value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value) ?? 0;
+  return 0;
+}
+
+int _toInt(Object? value) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value) ?? 0;
+  return 0;
+}

@@ -17,6 +17,9 @@ abstract final class ApiEndpoints {
   static const String resetPassword = '/auth/password/reset';
   static const String currentUser = '/auth/me';
 
+  // Keuangan.
+  static const String financeSummary = '/finance/summary';
+
   // Health check.
   static const String health = '/health';
 }
