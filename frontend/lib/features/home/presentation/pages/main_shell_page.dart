@@ -1,7 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/secure_storage.dart';
+import '../../../auth/data/datasources/auth_profile_remote_datasource.dart';
 import '../../../onboarding/presentation/pages/onboarding_page.dart';
 import '../../../finance/presentation/pages/finance_page.dart';
 import '../../../inventory/presentation/pages/inventory_catalog_page.dart';
@@ -38,24 +41,90 @@ class _MainShellPageState extends State<MainShellPage> {
     _loadUser();
   }
 
+  // ============================================================
+  // MEMUAT PROFIL PENGGUNA
+  // ============================================================
+
   Future<void> _loadUser() async {
     try {
-      final user = await _storage.getUser();
+      // 1. Membaca profil yang tersimpan secara lokal.
+      final cachedUser = await _storage.getUser();
+
+      if (!mounted) return;
+
+      // Data lokal tetap dapat digunakan jika server bermasalah.
+      setState(() {
+        _user = cachedUser;
+      });
+
+      // 2. Memastikan access token tersedia.
+      final token = await _storage.getAccessToken();
+
+      if (token == null || token.isEmpty) {
+        await _redirectToOnboarding();
+        return;
+      }
+
+      // 3. Mengambil profil terbaru dari backend.
+      final profileDataSource = AuthProfileRemoteDataSource(
+        DioClient.create(storage: _storage),
+      );
+
+      final latestUser = await profileDataSource.getCurrentUser();
+
+      // 4. Memperbarui data profil lokal.
+      await _storage.saveUser(latestUser);
 
       if (!mounted) return;
 
       setState(() {
-        _user = user;
-        _isLoading = false;
+        _user = latestUser;
       });
-    } catch (_) {
-      if (!mounted) return;
+    } on DioException catch (error) {
+      debugPrint(
+        'Gagal mengambil profil dari server: ${error.message}',
+      );
 
-      setState(() {
-        _isLoading = false;
-      });
+      // Token tidak valid atau sudah kedaluwarsa.
+      if (error.response?.statusCode == 401) {
+        await _redirectToOnboarding();
+        return;
+      }
+
+      // Jika server tidak dapat dijangkau, data lokal tetap digunakan.
+    } catch (error) {
+      debugPrint('Gagal memuat profil pengguna: $error');
+
+      // Data lokal tidak dihapus jika terjadi kegagalan sementara.
+    } finally {
+      if (mounted && _isLoading) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
+
+  // ============================================================
+  // KEMBALI KE ONBOARDING
+  // ============================================================
+
+  Future<void> _redirectToOnboarding() async {
+    await _storage.deleteSession();
+
+    if (!mounted) return;
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => const OnboardingPage(),
+      ),
+      (route) => false,
+    );
+  }
+
+  // ============================================================
+  // LOGOUT
+  // ============================================================
 
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
@@ -105,6 +174,10 @@ class _MainShellPageState extends State<MainShellPage> {
       (route) => false,
     );
   }
+
+  // ============================================================
+  // NAVIGASI UTAMA
+  // ============================================================
 
   void _navigateTo(int index) {
     if (index < 0 || index > 4) return;
@@ -294,15 +367,18 @@ class _MainShellPageState extends State<MainShellPage> {
   // ============================================================
 
   Widget _buildProfile() {
-    final nama = _user['nama']?.toString().trim().isNotEmpty == true
-        ? _user['nama'].toString()
-        : 'Warga SapuLidi';
+    final namaValue = _user['nama']?.toString().trim() ?? '';
+
+    final nama = namaValue.isNotEmpty ? namaValue : 'Warga SapuLidi';
 
     final noHp = _user['noHp']?.toString() ?? '-';
+    final email = _user['email']?.toString() ?? '-';
     final blok = _user['blokRumah']?.toString() ?? '-';
     final rumah = _user['noRumah']?.toString() ?? '-';
     final status = _user['status']?.toString() ?? '-';
     final role = _user['role']?.toString() ?? '-';
+
+    final emailVerified = _user['emailVerified'] == true;
 
     final initial = nama.isEmpty ? 'W' : nama[0].toUpperCase();
 
@@ -357,6 +433,11 @@ class _MainShellPageState extends State<MainShellPage> {
             noHp,
           ),
           _profileItem(
+            Icons.email_outlined,
+            'Email',
+            email,
+          ),
+          _profileItem(
             Icons.location_on_outlined,
             'Blok Rumah',
             blok,
@@ -375,6 +456,11 @@ class _MainShellPageState extends State<MainShellPage> {
             Icons.badge_outlined,
             'Role',
             role,
+          ),
+          _profileItem(
+            Icons.mark_email_read_outlined,
+            'Verifikasi Email',
+            emailVerified ? 'Terverifikasi' : 'Belum terverifikasi',
           ),
           const SizedBox(height: 22),
           OutlinedButton.icon(
@@ -414,7 +500,11 @@ class _MainShellPageState extends State<MainShellPage> {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 19, color: _green),
+          Icon(
+            icon,
+            size: 19,
+            color: _green,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
