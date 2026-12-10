@@ -1,0 +1,50 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, fix/demo-foundation]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      # Nilai dummy agar env.config.js lolos validasi di CI.
+      # Test unit tidak membuka koneksi database.
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      DB_NAME: sapulidi_test
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_SSL: 'false'
+      JWT_SECRET: ci-only-secret-jwt-0123456789abcdef
+      OTP_RESET_SECRET: ci-only-secret-reset-0123456789abcdef
+      OTP_HASH_SECRET: ci-only-secret-otp-0123456789abcdef
+      OTP_PROVIDER: console
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test

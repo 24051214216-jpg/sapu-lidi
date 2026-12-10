@@ -1,0 +1,304 @@
+openapi: 3.0.3
+info:
+  title: SapuLidi API
+  version: 1.0.0
+  description: >-
+    REST API SapuLidi. Hanya endpoint yang sudah diimplementasikan di backend
+    yang didokumentasikan di sini.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Pengembangan lokal
+tags:
+  - name: Auth
+  - name: Finance
+  - name: Health
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrasi warga dan kirim OTP email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama, noHp, email, blokRumah, noRumah, password, confirmPassword, agreeTerms]
+              properties:
+                nama: { type: string, example: Budi Santoso }
+                noHp: { type: string, example: '081200000001' }
+                email: { type: string, format: email, example: warga@example.com }
+                blokRumah: { type: string, enum: [A, B, C, D] }
+                noRumah: { type: string, example: '1' }
+                password: { type: string, format: password, minLength: 8 }
+                confirmPassword: { type: string, format: password }
+                agreeTerms: { type: boolean, example: true }
+      responses:
+        '201':
+          description: OTP registrasi dikirim
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login nomor HP dan password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noHp, password]
+              properties:
+                noHp: { type: string, example: '081200000001' }
+                password: { type: string, format: password, example: 'DemoSapuLidi2026!' }
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      accessToken: { type: string }
+                      user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /auth/otp/request:
+    post:
+      tags: [Auth]
+      summary: Minta OTP registrasi atau reset password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noHp, purpose]
+              properties:
+                noHp: { type: string }
+                purpose: { type: string, enum: [REGISTRATION, RESET_PASSWORD] }
+      responses:
+        '200':
+          description: OTP dikirim
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Verifikasi OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noHp, purpose, otp]
+              properties:
+                noHp: { type: string }
+                purpose: { type: string, enum: [REGISTRATION, RESET_PASSWORD] }
+                otp: { type: string, example: '123456' }
+      responses:
+        '200':
+          description: OTP valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      accessToken: { type: string, nullable: true }
+                      user: { $ref: '#/components/schemas/User' }
+                      resetToken: { type: string, nullable: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /auth/password/reset:
+    post:
+      tags: [Auth]
+      summary: Reset password dengan reset token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resetToken, newPassword]
+              properties:
+                resetToken: { type: string }
+                newPassword: { type: string, format: password, minLength: 8 }
+      responses:
+        '200':
+          description: Password diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Profil pengguna yang sedang login
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil pengguna
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /finance/summary:
+    get:
+      tags: [Finance]
+      summary: Ringkasan kas RT, tagihan, dan pembayaran warga
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ringkasan keuangan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/FinanceSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check backend
+      servers:
+        - url: http://localhost:3000/api
+      responses:
+        '200':
+          description: Server berjalan
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nama: { type: string }
+        noHp: { type: string }
+        email: { type: string, nullable: true }
+        emailVerified: { type: boolean }
+        role: { type: string, enum: [WARGA, KOORDINATOR, BENDAHARA, KETUA_RT, PETUGAS_KEAMANAN] }
+        status: { type: string, enum: [PENDING, AKTIF, DITOLAK] }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        fotoProfil: { type: string, nullable: true }
+        rt: { type: string, nullable: true }
+        rw: { type: string, nullable: true }
+    FinanceSummary:
+      type: object
+      properties:
+        kas:
+          type: object
+          properties:
+            saldo: { type: number }
+            totalMasuk: { type: number }
+            totalKeluar: { type: number }
+        tagihanAktif:
+          allOf:
+            - $ref: '#/components/schemas/Invoice'
+          nullable: true
+        tagihan:
+          type: array
+          items: { $ref: '#/components/schemas/Invoice' }
+        pembayaran:
+          type: array
+          items: { $ref: '#/components/schemas/Payment' }
+    Invoice:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        bulan: { type: integer, minimum: 1, maximum: 12 }
+        tahun: { type: integer }
+        periode: { type: string, example: Desember 2026 }
+        totalTagihan: { type: number }
+        status: { type: string, enum: [BELUM_BAYAR, MENUNGGU_VERIFIKASI, LUNAS] }
+        statusLabel: { type: string }
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        periode: { type: string }
+        jumlah: { type: number }
+        status: { type: string, enum: [PENDING, DITERIMA, DITOLAK] }
+        statusLabel: { type: string }
+        createdAt: { type: string, format: date-time }
+    SuccessEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+        data: { type: object, nullable: true }
+    ErrorEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+  responses:
+    BadRequest:
+      description: Permintaan tidak valid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Unauthorized:
+      description: Token tidak valid atau kredensial salah
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Forbidden:
+      description: Akun tidak aktif atau email belum diverifikasi
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Conflict:
+      description: Data sudah digunakan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    TooManyRequests:
+      description: Rate limit terlampaui
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    BadGateway:
+      description: Layanan email gagal
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }

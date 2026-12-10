@@ -1,7 +1,7 @@
 # Sapu Lidi
 
-> Super-app digital untuk Rukun Tetangga (RT) / Rukun Warga (RW): kas & iuran, e-surat,
-> buku tamu, siaga darurat (SOS), inventaris alat, absensi kerja bakti, dan warta warga.
+> Super-app layanan warga RT/RW: autentikasi warga, kas & iuran, e-surat, buku tamu,
+> siaga darurat (SOS), inventaris alat, absensi kegiatan, dan warta warga.
 
 | | |
 |---|---|
@@ -10,27 +10,140 @@
 | **Mata Kuliah** | Pemrograman Aplikasi Bergerak (Tugas Akhir, individu) |
 | **Judul** | Sapu Lidi: Super-App Layanan Warga RT/RW Berbasis Flutter dan Node.js |
 
-## Abstrak (draf, sesuaikan nanti)
+## Status implementasi
 
-Sapu Lidi adalah aplikasi mobile untuk mendigitalkan layanan administrasi dan keamanan
-lingkungan RT/RW. Warga dapat membayar iuran dan memantau transparansi kas, mengajukan
-e-surat, melapor tamu menginap, meminjam inventaris, melakukan absensi kegiatan berbasis
-kamera dan lokasi, serta menekan tombol siaga darurat yang diteruskan ke petugas ronda
-secara real-time. Pengurus RT memverifikasi pembayaran, menyetujui surat, dan menyiarkan
-pengumuman.
+Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 
-## Struktur Repository
+| Bagian | Status |
+|---|---|
+| Autentikasi (registrasi, OTP email, login, reset password, profil) | Berjalan end-to-end |
+| Dashboard profil warga (`GET /auth/me`) | Berjalan |
+| Keuangan read-only (kas RT, tagihan, riwayat pembayaran) | Berjalan end-to-end |
+| Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
+| Platform Flutter Web & Android | Tersedia |
+| Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
+| E-surat, buku tamu, inventaris, absensi, SOS, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
+| Test otomatis | Auth + finance (Flutter dan Node.js) |
+
+Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
+
+## Struktur repository
 
 ```
 sapu-lidi/
-├── frontend/   Flutter (Clean Architecture + Feature-First, Cubit/BLoC)
-├── api/        Kontrak API: OpenAPI, Postman, contoh request/response
-├── backend/    Node.js + Express (Route > Controller > Service > Repository > Resource)
-├── database/   Desain DB: ERD, kamus data, snapshot SQL (PostgreSQL, dikelola via DBeaver)
-└── docs/       UCD (Double Diamond), ADR, traceability, artikel ilmiah, bahan video
+├── frontend/   Flutter (feature-first) — UI dan integrasi API
+├── backend/    Node.js + Express (route > controller > service > repository)
+├── database/   Skema aktual, seed demo, migrasi PostgreSQL
+├── api/        Kontrak API (OpenAPI, contoh request/response)
+├── docs/       Bahan desain dan dokumentasi
+└── .github/    Workflow CI untuk backend dan frontend
 ```
 
-## Aturan Emas
-
 Flutter tidak pernah berbicara langsung ke database. Alurnya selalu
-Flutter (klien) > API Node.js > PostgreSQL.
+Flutter (klien) → REST API Node.js → PostgreSQL.
+
+## Prasyarat
+
+- Flutter 3.x (stable) dengan Chrome untuk target web
+- Node.js 24.x dan npm
+- PostgreSQL 14+ (proyek ini diuji pada PostgreSQL 18)
+- Android SDK **hanya** diperlukan bila ingin build APK
+
+## Menjalankan backend
+
+```powershell
+cd backend
+npm install
+Copy-Item .env.example .env
+# Isi DB_PASSWORD, JWT_SECRET, OTP_RESET_SECRET, OTP_HASH_SECRET,
+# dan kredensial SMTP Brevo pada .env. Jangan commit file .env.
+npm run dev
+```
+
+Health check: <http://localhost:3000/api/health>
+
+Variabel wajib: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
+`JWT_SECRET`, `OTP_RESET_SECRET`, `OTP_HASH_SECRET` (tiga secret minimal 32 karakter).
+
+## Menyiapkan database
+
+Database kosong dapat dibangun dari repository:
+
+```powershell
+createdb -h localhost -U postgres sapulidi_db
+psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/schema.sql
+psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/seed-demo-data.sql
+```
+
+Penjelasan lengkap, peta tabel, dan nilai status ada di `database/README.md`.
+
+Akun demo dari seed:
+
+| Field | Nilai |
+|---|---|
+| Nomor HP | `081200000001` |
+| Password | `DemoSapuLidi2026!` |
+
+Akun demo hanya untuk pengembangan. Jangan dipakai di produksi.
+
+## Menjalankan frontend
+
+```powershell
+cd frontend
+flutter pub get
+flutter run -d chrome --web-port 5000
+```
+
+Default API: `http://localhost:3000/api/v1`. Ubah tanpa mengedit kode:
+
+```powershell
+flutter run -d chrome --web-port 5000 --dart-define=API_BASE_URL=http://localhost:3000/api/v1
+```
+
+Pastikan `CORS_ORIGIN` di `backend/.env` memuat alamat web yang dipakai,
+misalnya `http://localhost:5000,http://127.0.0.1:5000`. Untuk emulator Android,
+`localhost` mengarah ke emulator, bukan komputer; gunakan `10.0.2.2` sebagai host.
+
+## Endpoint yang tersedia
+
+Base URL: `/api/v1`.
+
+| Method | Endpoint | Autentikasi | Keterangan |
+|---|---|---|---|
+| POST | `/auth/register` | - | Registrasi warga dan kirim OTP email |
+| POST | `/auth/login` | - | Login nomor HP + password |
+| POST | `/auth/otp/request` | - | Minta ulang OTP (registrasi/reset) |
+| POST | `/auth/otp/verify` | - | Verifikasi OTP; registrasi mengembalikan sesi |
+| POST | `/auth/password/reset` | - | Reset password dengan reset token |
+| GET | `/auth/me` | Bearer | Profil warga yang sedang login |
+| GET | `/finance/summary` | Bearer | Kas RT, tagihan, dan riwayat pembayaran |
+
+Kontrak lengkap: `api/openapi/openapi.yaml`.
+
+## Pengujian
+
+```powershell
+cd frontend
+flutter analyze
+flutter test
+
+cd ../backend
+npm test
+```
+
+CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
+
+## Keamanan
+
+- `.env` di-ignore dan tidak boleh di-commit.
+- Password memakai bcrypt (cost 12); OTP disimpan sebagai HMAC-SHA256.
+- OTP memiliki masa berlaku, batas percobaan, dan status consumed.
+- Semua query database memakai parameterized query.
+- Jangan menyalin data warga nyata ke seed, fixture, atau log.
+
+## Batasan yang diketahui
+
+- Modul bisnis selain keuangan read-only belum punya API.
+- Belum ada refresh token, endpoint logout server, atau mekanisme pencabutan token.
+- Beberapa halaman masih menampilkan data simulasi lokal dan diberi label jelas.
+- `docs/` dan `api/` sebagian masih berupa placeholder untuk modul yang belum dibuat.
