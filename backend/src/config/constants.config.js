@@ -13,6 +13,7 @@ export const USER_STATUS = Object.freeze({
 });
 
 export const OTP_PURPOSE = Object.freeze({
+  REGISTRATION: 'REGISTRATION',
   LOGIN: 'LOGIN',
   RESET_PASSWORD: 'RESET_PASSWORD',
 });

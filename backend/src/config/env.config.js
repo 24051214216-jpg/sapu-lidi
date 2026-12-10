@@ -50,6 +50,15 @@ export const env = Object.freeze({
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
     resetSecret: process.env.OTP_RESET_SECRET,
   },
+  email: {
+    host: process.env.SMTP_HOST || 'smtp-relay.brevo.com',
+    port: Number(process.env.SMTP_PORT) || 587,
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || '',
+    password: process.env.SMTP_PASSWORD || '',
+    from: process.env.EMAIL_FROM || '',
+    fromName: process.env.EMAIL_FROM_NAME || 'SapuLidi',
+  },
   otp: {
     hashSecret: process.env.OTP_HASH_SECRET,
     expiresMinutes: Number(process.env.OTP_EXPIRES_MINUTES) || 5,

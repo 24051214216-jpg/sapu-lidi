@@ -42,7 +42,7 @@ function sendError(res, error) {
 
   return res.status(statusCode).json({
     success: false,
-    message: statusCode >= 500
+    message: statusCode >= 500 && statusCode !== 502
       ? 'Terjadi kesalahan pada server.'
       : error.message,
   });
@@ -55,7 +55,7 @@ export async function register(req, res) {
 
     return res.status(201).json({
       success: true,
-      message: 'Registrasi berhasil.',
+      message: 'Kode OTP verifikasi pendaftaran telah dikirim ke email Anda.',
       data: result,
     });
   } catch (error) {

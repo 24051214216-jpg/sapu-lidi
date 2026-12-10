@@ -1,4 +1,3 @@
-
 import { pool } from '../config/database.js';
 import { normalizePhoneNumber } from '../utils/phone.js';
 
@@ -6,6 +5,8 @@ const USER_COLUMNS = `
   id,
   nama,
   "noHp",
+  email,
+  "emailVerifiedAt",
   role,
   status,
   "blokRumah",
@@ -17,35 +18,18 @@ const USER_COLUMNS = `
   "updatedAt"
 `;
 
-/**
- * Mencari akun berdasarkan nomor WhatsApp.
- *
- * Mendukung format:
- * 08123456789
- * 8123456789
- * 628123456789
- * +628123456789
- * 00628123456789
- *
- * Tidak mengubah nomor yang sudah tersimpan di database.
- */
+/** Mencari akun berdasarkan nomor HP dengan dukungan beberapa format Indonesia. */
 export async function findUserByPhone(phone, client = pool) {
   const normalizedPhone = normalizePhoneNumber(phone);
-
-  if (!normalizedPhone) {
-    return null;
-  }
+  if (!normalizedPhone) return null;
 
   const digits = normalizedPhone.replace(/\D/g, '');
-
-  const phoneVariants = [
-    ...new Set([
-      digits,
-      `0${digits.slice(2)}`,
-      digits.slice(2),
-      `00${digits}`,
-    ]),
-  ];
+  const phoneVariants = [...new Set([
+    digits,
+    `0${digits.slice(2)}`,
+    digits.slice(2),
+    `00${digits}`,
+  ])];
 
   const result = await client.query(
     `SELECT ${USER_COLUMNS}, password, "deletedAt"
@@ -70,47 +54,65 @@ export async function findUserById(id, client = pool) {
      LIMIT 1`,
     [id],
   );
-
   return result.rows[0] || null;
 }
 
 export async function createUser(data, client = pool) {
   const result = await client.query(
     `INSERT INTO public."User" (
-      id,
-      nama,
-      "noHp",
-      password,
-      role,
-      status,
-      "blokRumah",
-      "noRumah",
-      "createdAt",
-      "updatedAt"
+      id, nama, "noHp", email, password, role, status,
+      "blokRumah", "noRumah", "createdAt", "updatedAt"
     )
     VALUES (
-      gen_random_uuid(),
-      $1,
-      $2,
-      $3,
-      'WARGA',
-      'AKTIF',
-      $4,
-      $5,
-      CURRENT_TIMESTAMP,
-      CURRENT_TIMESTAMP
+      gen_random_uuid(), $1, $2, $3, $4,
+      'WARGA', 'AKTIF', $5, $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
     )
     RETURNING ${USER_COLUMNS}`,
     [
       data.nama,
       data.noHp,
+      data.email,
       data.password,
       data.blokRumah,
       data.noRumah,
     ],
   );
-
   return result.rows[0];
+}
+
+/**
+ * Dipakai untuk mengirim ulang verifikasi pada akun lama yang belum terverifikasi.
+ * Perubahan email selalu mengosongkan emailVerifiedAt sampai OTP baru tervalidasi.
+ */
+export async function updateUserEmail(id, email, client = pool) {
+  const result = await client.query(
+    `UPDATE public."User"
+     SET email = $1,
+         "emailVerifiedAt" = NULL,
+         "updatedAt" = CURRENT_TIMESTAMP
+     WHERE id = $2
+       AND "deletedAt" IS NULL
+     RETURNING id`,
+    [email, id],
+  );
+  return result.rowCount > 0;
+}
+
+/** Email yang benar-benar dibuktikan melalui OTP akan ditandai terverifikasi. */
+export async function markUserEmailVerified(id, client = pool) {
+  const result = await client.query(
+    `UPDATE public."User"
+     SET "emailVerifiedAt" = CURRENT_TIMESTAMP,
+         status = 'AKTIF',
+         "updatedAt" = CURRENT_TIMESTAMP
+     WHERE id = $1
+       AND "deletedAt" IS NULL
+       AND email IS NOT NULL
+       AND BTRIM(email) <> ''
+     RETURNING id`,
+    [id],
+  );
+  return result.rowCount > 0;
 }
 
 export async function updateUserPassword(id, password, client = pool) {
@@ -123,6 +125,5 @@ export async function updateUserPassword(id, password, client = pool) {
      RETURNING id`,
     [password, id],
   );
-
   return result.rowCount > 0;
 }

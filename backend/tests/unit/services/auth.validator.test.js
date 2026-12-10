@@ -2,62 +2,82 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  loginSchema,
   otpRequestSchema,
   otpVerifySchema,
+  registerSchema,
 } from '../../../src/validators/auth.validator.js';
 
-const challengeId = '4c686522-04a1-4063-9bbd-003f64ba6fc1';
+const validRegistration = {
+  nama: 'Warga SapuLidi',
+  noHp: '+6281234567890',
+  email: 'WARGA@Example.COM',
+  blokRumah: 'A',
+  noRumah: '01',
+  password: 'password123',
+};
 
-test('OTP login request menerima challengeId', () => {
-  const result = otpRequestSchema.safeParse({
-    challengeId,
-  });
-
+test('registrasi menerima email valid dan menormalisasi huruf kecil', () => {
+  const result = registerSchema.safeParse(validRegistration);
   assert.equal(result.success, true);
+  assert.equal(result.data.email, 'warga@example.com');
 });
 
-test('OTP login request menolak request tanpa challengeId', () => {
-  const result = otpRequestSchema.safeParse({
-    noHp: '+6281234567890',
-    purpose: 'LOGIN',
+test('registrasi menolak email tidak valid', () => {
+  const result = registerSchema.safeParse({
+    ...validRegistration,
+    email: 'bukan-email',
   });
-
   assert.equal(result.success, false);
 });
 
-test('OTP reset password tetap menerima nomor HP dan purpose', () => {
-  const result = otpRequestSchema.safeParse({
+test('login hanya memerlukan nomor HP dan password', () => {
+  const result = loginSchema.safeParse({
+    noHp: '+6281234567890',
+    password: 'password123',
+  });
+  assert.equal(result.success, true);
+});
+
+test('permintaan OTP registrasi menerima nomor HP dan purpose REGISTRATION', () => {
+  assert.equal(otpRequestSchema.safeParse({
+    noHp: '+6281234567890',
+    purpose: 'REGISTRATION',
+  }).success, true);
+});
+
+test('permintaan OTP reset password tetap diterima', () => {
+  assert.equal(otpRequestSchema.safeParse({
     noHp: '+6281234567890',
     purpose: 'RESET_PASSWORD',
-  });
-
-  assert.equal(result.success, true);
+  }).success, true);
 });
 
-test('OTP login verification menerima challengeId dan OTP 6 digit', () => {
-  const result = otpVerifySchema.safeParse({
-    challengeId,
+test('permintaan OTP login dengan challengeId tidak lagi diterima', () => {
+  assert.equal(otpRequestSchema.safeParse({
+    challengeId: '4c686522-04a1-4063-9bbd-003f64ba6fc1',
+  }).success, false);
+});
+
+test('verifikasi OTP registrasi menerima OTP enam digit', () => {
+  assert.equal(otpVerifySchema.safeParse({
+    noHp: '+6281234567890',
+    purpose: 'REGISTRATION',
     otp: '123456',
-  });
-
-  assert.equal(result.success, true);
+  }).success, true);
 });
 
-test('OTP login verification menolak OTP kurang dari 6 digit', () => {
-  const result = otpVerifySchema.safeParse({
-    challengeId,
-    otp: '12345',
-  });
-
-  assert.equal(result.success, false);
-});
-
-test('OTP reset password tetap menerima format lama', () => {
-  const result = otpVerifySchema.safeParse({
+test('verifikasi OTP reset password menerima OTP enam digit', () => {
+  assert.equal(otpVerifySchema.safeParse({
     noHp: '+6281234567890',
     purpose: 'RESET_PASSWORD',
     otp: '123456',
-  });
+  }).success, true);
+});
 
-  assert.equal(result.success, true);
+test('verifikasi OTP login dengan challengeId tidak lagi diterima', () => {
+  assert.equal(otpVerifySchema.safeParse({
+    challengeId: '4c686522-04a1-4063-9bbd-003f64ba6fc1',
+    otp: '123456',
+  }).success, false);
 });
