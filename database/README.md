@@ -1,140 +1,143 @@
-# Database Sapu Lidi (PostgreSQL + DBeaver)
+# Database SapuLidi (PostgreSQL)
 
-Skema database adalah sumber kebenaran tunggal (SSOT). Flutter tidak pernah terhubung
-langsung ke database; hanya backend Node.js yang boleh.
+Database adalah sumber data tunggal untuk SapuLidi. Flutter **tidak pernah** terhubung
+langsung ke database; hanya backend Node.js (`pg`) yang boleh mengaksesnya.
+
+Dokumen ini menjelaskan kondisi database yang **benar-benar dipakai backend saat ini**,
+bukan desain yang pernah direncanakan.
+
+## Ringkasan file
 
 | File | Fungsi |
 |---|---|
-| `snapshots/schema.sql` | Membuat 30 tabel, 19 tipe ENUM, dan trigger `updated_at` |
-| `snapshots/seed-demo-data.sql` | Data referensi (kategori SOS, jenis iuran, jenis surat, inventaris) |
-| `erd/sapulidi-erd.png` | Diagram ERD (diekspor dari DBeaver) |
+| `snapshots/schema.sql` | Skema aktual: 16 tabel PascalCase. Dibuat dengan `pg_dump --schema-only` dari database pengembangan. |
+| `snapshots/seed-demo-data.sql` | Data demo fiktif: akun demo, kas RT, tagihan, agenda, berita, inventaris, surat, tamu, absensi, notifikasi. |
+| `migrations/` | Perubahan incremental setelah baseline (mis. kolom email dan verifikasi email). |
+| `legacy/schema-legacy.sql` | **Arsip** desain lama 30 tabel snake_case. Berisi `DROP TABLE ... CASCADE`; **jangan dijalankan**. |
+| `docs/`, `erd/` | Masih kosong; lihat bagian "Pekerjaan dokumentasi". |
 
-Kedua file SQL sudah diuji di PostgreSQL 16 (jalan dua kali tanpa error, jumlah tabel dan
-seed sesuai). Versi minimum: PostgreSQL 14.
+## Kondisi aktual
 
-## Langkah 1: Pasang PostgreSQL
+- Nama tabel dan kolom memakai **PascalCase / camelCase** dengan tanda kutip, contoh
+  `public."User"`, `"noHp"`, `"createdAt"`. Ini hasil desain Prisma lama yang sekarang
+  diakses langsung lewat `pg`. Query SQL wajib mengutip identifier tersebut.
+- Tipe ENUM yang ada: `public."Role"` dan `public."UserStatus"`.
+- `_prisma_migrations` masih ada sebagai sisa riwayat, tetapi Prisma **tidak dipakai**
+  (`backend/prisma/schema.prisma` kosong). Jangan mengandalkan Prisma untuk migrasi.
+- 12 tabel bisnis (kas, tagihan, agenda, berita, surat, tamu, inventaris, absensi, SOS,
+  notifikasi) belum dipakai endpoint apa pun saat seed ini dibuat; hanya autentikasi yang
+  sudah terhubung penuh ke database.
 
-Unduh installer dari https://www.postgresql.org/download/windows/ (tombol *Download the installer*,
-dikelola EDB), pilih versi 16 atau 17. Saat instalasi:
+### Peta tabel
 
-- Komponen: centang **PostgreSQL Server** dan **Command Line Tools**. Stack Builder boleh dilewati.
-- **Password** untuk superuser `postgres`: isi dan **catat**.
-- Port: biarkan `5432`.
+| Modul | Tabel | Kolom kunci |
+|---|---|---|
+| Akun | `User` | `id`, `nama`, `noHp`, `email`, `password`, `role`, `status`, `blokRumah`, `noRumah`, `emailVerifiedAt` |
+| OTP | `AuthOtp` | `noHp`, `purpose`, `otpHash`, `expiresAt`, `attempts`, `consumedAt` |
+| OTP lama | `AuthLoginChallenge` | Sisa alur login OTP; tidak dipakai lagi |
+| Keuangan | `CashLedger`, `Invoice`, `Payment` | `tipe` (`MASUK`/`KELUAR`), `status` invoice/payment |
+| Agenda | `Event` | `judul`, `mulaiAt`, `selesaiAt`, `lokasi` |
+| Absensi | `Attendance` | `eventId`, `userId`, `fotoSelfie`, `latitude`, `longitude` |
+| Berita | `News` | `authorId`, `judul`, `konten`, `kategori` |
+| Surat | `Letter` | `userId`, `jenisSurat`, `keperluan`, `status`, `qrToken` |
+| Buku tamu | `Guest` | `userId`, `namaTamu`, `nikTamu`, `tglMulai`, `tglSelesai` |
+| Inventaris | `Asset`, `AssetLoan` | `stokTotal`, `stokTersedia`, `status` peminjaman |
+| Notifikasi | `Notification` | `userId`, `judul`, `pesan`, `isRead` |
+| SOS | `SosRequest` | `userId`, `kategori`, `latitude`, `longitude`, `status` |
 
-Verifikasi (buka PowerShell baru):
+Nilai status yang dipakai seed dan backend:
+
+- `CashLedger.tipe`: `MASUK`, `KELUAR`
+- `Invoice.status`: `BELUM_BAYAR`, `MENUNGGU_VERIFIKASI`, `LUNAS`
+- `Payment.status`: `PENDING`, `DITERIMA`, `DITOLAK`
+- `Letter.status`: `PENDING`, `DIPROSES`, `SELESAI`, `DITOLAK`
+- `AssetLoan.status`: `DIAJUKAN`, `DISETUJUI`, `DITOLAK`, `DIKEMBALIKAN`
+- `Guest.status`: `MENGINAP`, `SELESAI`
+- `SosRequest.status`: `MENUNGGU`, `DIPROSES`, `SELESAI`
+
+## Cara membangun database dari nol
+
+Prasyarat: PostgreSQL 14+ terpasang (proyek ini diuji pada PostgreSQL 18) dan
+`psql` tersedia. Ganti `sapulidi_db` bila memakai nama lain, lalu sesuaikan `DB_NAME`
+pada `backend/.env`.
 
 ```powershell
-Get-Service postgresql*
+# 1. Buat database kosong
+createdb -h localhost -U postgres sapulidi_db
+
+# 2. Buat struktur tabel
+psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/schema.sql
+
+# 3. Isi data demo (opsional, hanya untuk pengembangan)
+psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/seed-demo-data.sql
+
+# 4. Verifikasi
+psql -h localhost -U postgres -d sapulidi_db -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';"
 ```
 
-Statusnya harus `Running`. Perintah `psql` boleh tidak dikenali; DBeaver tidak membutuhkannya.
+Hasil yang benar untuk langkah 4: **16**.
 
-## Langkah 2: Sambungkan DBeaver
+`schema.sql` tidak memakai `DROP`, jadi hanya berjalan pada database kosong. Bila database
+sudah ada dan ingin dibuat ulang, hapus dulu database tersebut secara sadar (perintah
+`DROP DATABASE` **tidak** dijalankan otomatis oleh skrip mana pun di repository ini).
 
-1. Database > New Database Connection > **PostgreSQL** > Next.
-2. Isi: Host `localhost`, Port `5432`, Database `postgres`, Username `postgres`, Password (langkah 1).
-3. Klik **Test Connection**. Jika diminta mengunduh driver, klik Download.
-4. Finish.
+### Alternatif lewat DBeaver
 
-## Langkah 3: Buat database `sapulidi`
+1. Klik kanan koneksi PostgreSQL > **SQL Editor** > **New SQL script**.
+2. Buka `database/snapshots/schema.sql`, lalu **Alt+X** (Execute script).
+3. Ulangi untuk `database/snapshots/seed-demo-data.sql`.
+4. Refresh (F5) dan buka *Schemas > public > Tables*.
 
-Klik kanan koneksi > SQL Editor > New SQL script, jalankan:
+## Akun demo
 
-```sql
-CREATE DATABASE sapulidi;
-```
+Data demo membuat satu akun warga terverifikasi:
 
-Lalu arahkan koneksi ke database baru: klik kanan koneksi > Edit Connection, ubah kolom
-**Database** dari `postgres` menjadi `sapulidi`, OK. (Penting: skema harus dijalankan di
-dalam `sapulidi`, bukan di `postgres`.)
-
-## Langkah 4: Jalankan skema
-
-1. File > Open File, pilih `database/snapshots/schema.sql`. Pastikan editor terhubung ke
-   koneksi yang mengarah ke `sapulidi`.
-2. Jalankan seluruh skrip dengan **Alt+X** (Execute Script), bukan Ctrl+Enter.
-3. Refresh koneksi (F5), buka *Schemas > public > Tables*.
-
-Verifikasi, hasilnya harus `30`:
-
-```sql
-SELECT COUNT(*) AS jumlah_tabel
-FROM information_schema.tables
-WHERE table_schema = 'public';
-```
-
-Skrip aman dijalankan ulang: ia menghapus dan membuat ulang semua tabel (data ikut hilang).
-
-## Langkah 5: Isi data referensi
-
-Buka dan jalankan `database/snapshots/seed-demo-data.sql` (Alt+X). Verifikasi:
-
-```sql
-SELECT 'neighborhoods' AS tabel, COUNT(*) AS jumlah FROM neighborhoods
-UNION ALL SELECT 'emergency_categories', COUNT(*) FROM emergency_categories
-UNION ALL SELECT 'bill_types', COUNT(*) FROM bill_types
-UNION ALL SELECT 'announcement_categories', COUNT(*) FROM announcement_categories
-UNION ALL SELECT 'letter_types', COUNT(*) FROM letter_types
-UNION ALL SELECT 'letter_type_steps', COUNT(*) FROM letter_type_steps
-UNION ALL SELECT 'inventory_items', COUNT(*) FROM inventory_items;
-```
-
-Hasil yang benar: 1, 4, 3, 5, 5, 7, 6.
-
-## Langkah 6: Buat user khusus aplikasi
-
-Backend tidak boleh memakai `postgres`. Jalankan di database `sapulidi` (ganti password,
-dan catat):
-
-```sql
-CREATE USER sapulidi_app WITH PASSWORD 'GANTI_PASSWORD_KUAT';
-GRANT CONNECT ON DATABASE sapulidi TO sapulidi_app;
-GRANT USAGE, CREATE ON SCHEMA public TO sapulidi_app;
-GRANT ALL ON ALL TABLES IN SCHEMA public TO sapulidi_app;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO sapulidi_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO sapulidi_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO sapulidi_app;
-```
-
-Jika nanti skema dijalankan ulang (Langkah 4), jalankan lagi dua baris `GRANT ALL ON ALL ...`.
-
-## Langkah 7: Ekspor ERD
-
-Di DBeaver, buka `sapulidi` > Schemas > public > Tables, pilih semua tabel, klik kanan >
-**View Diagram**. Simpan gambar (ikon Save as image) ke `database/erd/sapulidi-erd.png`.
-
-## Peta tabel
-
-| Modul | Tabel |
+| Field | Nilai |
 |---|---|
-| Wilayah & akun | `neighborhoods`, `households`, `users`, `otp_codes`, `refresh_tokens`, `device_tokens` |
-| Siaga darurat | `emergency_categories`, `emergencies`, `emergency_responders`, `emergency_logs` |
-| Keuangan | `bill_types`, `bills`, `bill_items`, `payments`, `cash_transactions` |
-| Berita | `announcement_categories`, `announcements`, `announcement_likes`, `announcement_comments` |
-| E-surat | `letter_types`, `letter_type_steps`, `letter_requests`, `approval_steps` |
-| Buku tamu | `guest_reports` |
-| Inventaris | `inventory_items`, `loans` |
-| Agenda & absensi | `agendas`, `attendances` |
-| Sistem | `notifications`, `audit_logs` |
+| Nomor HP | `081200000001` |
+| Password | `DemoSapuLidi2026!` |
+| Email | `warga.demo@example.com` |
+| Status | `AKTIF`, email terverifikasi |
 
-## Keputusan desain (sesuai materi)
+Akun ini **hanya untuk pengembangan dan demonstrasi**. Jangan dipakai di lingkungan
+produksi, dan jangan menambahkan akun admin dengan password lemah ke dalam seed.
 
-- **UUID bawaan PostgreSQL** (`uuid DEFAULT gen_random_uuid()`) di semua tabel yang diakses
-  lewat endpoint publik. `id` (identity) hanya dipakai internal, untuk mencegah IDOR.
-- **Soft delete (`deleted_at`)** pada data transaksional dan arsip organisasi.
-- **Indeks komposit** untuk query daftar yang sering dipakai, mendukung eager loading dan
-  menghindari N+1. Pencarian berita memakai indeks GIN full-text.
-- **Role berupa tipe ENUM**: menambah divisi baru cukup
-  `ALTER TYPE user_role ADD VALUE 'juri';` (efek domino pada materi pertemuan 9).
-- **Tahap persetujuan surat dinamis:** `letter_type_steps` (template) disalin ke
-  `approval_steps` (per pengajuan), sehingga jumlah tahap tidak di-hardcode di UI Flutter.
-- **Constraint di level database**: nominal tidak negatif, tanggal selesai tidak boleh
-  sebelum tanggal mulai, stok dan jumlah pinjam valid.
-- **Trigger `updated_at`** otomatis di 14 tabel, jadi edit manual lewat DBeaver pun tercatat.
-- Password dan OTP hanya disimpan sebagai hash.
+Seed bersifat idempotent: semua baris memakai UUID tetap dan `ON CONFLICT DO NOTHING`,
+sehingga aman dijalankan ulang tanpa menggandakan data. Seed tidak menghapus atau
+mengubah data warga yang sudah ada.
 
-## Hubungan dengan Prisma (nanti di backend)
+## Migrasi
 
-Skema ini yang menjadi acuan. Di backend kita membuat `schema.prisma` dengan
-`npx prisma db pull`, lalu `npx prisma generate`. Folder `backend/prisma/migrations/`
-tidak dipakai.
+`migrations/` berisi perubahan setelah baseline:
+
+| File | Isi |
+|---|---|
+| `20261125_add_user_email.sql` | Kolom `email` dan indeks unik case-insensitive |
+| `20261210_add_registration_email_verification.sql` | Kolom `emailVerifiedAt` dan label OTP `REGISTRATION` |
+
+Urutan penerapan pada database baru: `schema.sql` → `seed-demo-data.sql`. Dua migrasi di
+atas **sudah tercakup** di `schema.sql`, jadi tidak perlu dijalankan ulang; file migrasi
+disimpan agar riwayat perubahan tetap dapat ditelusuri.
+
+## Aturan keamanan data
+
+- Jangan menjalankan `ALTER`, `DROP`, atau `TRUNCATE` pada database yang berisi data warga
+  nyata tanpa persetujuan dan backup.
+- Password dan OTP hanya disimpan sebagai hash (bcrypt untuk password, HMAC untuk OTP).
+- Jangan menyalin data warga ke seed, fixture, atau log.
+- Jangan menyimpan kredensial database di repository; gunakan `backend/.env`
+  (sudah di-ignore) dan `backend/.env.example` untuk contoh.
+
+## Pekerjaan dokumentasi yang belum selesai
+
+- `docs/data-dictionary.md`, `docs/dbeaver-connection-guide.md`, `docs/naming-convention.md`
+  masih kosong.
+- `erd/sapulidi-erd.png` dan `erd/sapulidi-erd.drawio` masih kosong. ERD dapat dibuat dari
+  16 tabel pada `snapshots/schema.sql`.
+
+## Hubungan dengan Prisma
+
+Prisma tidak dipakai saat ini. `backend/prisma/schema.prisma` kosong dan backend memakai
+`pg` dengan query parameter. Bila Prisma diaktifkan kembali, jalankan `prisma db pull`
+terhadap database ini agar model sesuai, lalu jangan mencampur migrasi Prisma dengan
+folder `database/migrations/`.

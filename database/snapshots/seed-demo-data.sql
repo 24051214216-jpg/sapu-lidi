@@ -1,77 +1,291 @@
 -- ============================================================================
--- Sapu Lidi - Data awal (referensi) untuk demo (PostgreSQL)
--- Jalankan SETELAH schema.sql. Akun pengguna TIDAK dibuat di sini karena butuh
--- password hash bcrypt; akun demo dibuat lewat backend/prisma/seed.js.
+-- SapuLidi - Data demo untuk database pengembangan
+--
+-- Jalankan SETELAH database/snapshots/schema.sql pada database kosong:
+--   psql -d sapulidi_db -f database/snapshots/seed-demo-data.sql
+--
+-- Isi file ini HANYA data fiktif untuk demonstrasi. Jangan menjalankannya pada
+-- database produksi atau database yang sudah berisi data warga nyata.
+--
+-- Akun demo (dibuat oleh file ini):
+--   Nomor HP : 081200000001
+--   Password : DemoSapuLidi2026!
+--   Email    : warga.demo@example.com (sudah terverifikasi, bukan kotak masuk nyata)
+--
+-- Semua INSERT memakai UUID tetap dan ON CONFLICT DO NOTHING agar aman
+-- dijalankan ulang tanpa menggandakan data.
 -- ============================================================================
 
--- Wilayah demo (data fiktif)
-INSERT INTO neighborhoods
-  (name, rt, rw, kelurahan, kecamatan, city, latitude, longitude,
-   bank_name, bank_account_number, bank_account_name)
+BEGIN;
+
+-- ----------------------------------------------------------------------------
+-- 1. Akun warga demo
+-- Password di-hash dengan bcrypt (cost 12) dari 'DemoSapuLidi2026!'.
+-- emailVerifiedAt diisi karena akun demo tidak melewati OTP email.
+-- ----------------------------------------------------------------------------
+INSERT INTO public."User" (
+  id, nama, "noHp", email, password, role, status,
+  "blokRumah", "noRumah", rt, rw, "emailVerifiedAt", "createdAt", "updatedAt"
+)
+VALUES (
+  '11111111-1111-4111-8111-111111111111',
+  'Budi Santoso (Demo)',
+  '081200000001',
+  'warga.demo@example.com',
+  '$2b$12$awWT.rplC.e8OrmNUyAbfuWJbQVAOKj1CMvTfIoTrZg6H7GjiM7Q6',
+  'WARGA',
+  'AKTIF',
+  'A',
+  '1',
+  '05',
+  '08',
+  NOW(),
+  NOW() - INTERVAL '90 days',
+  NOW()
+)
+ON CONFLICT DO NOTHING;
+
+-- ----------------------------------------------------------------------------
+-- 2. Kas RT (CashLedger)
+-- tipe: MASUK untuk penerimaan, KELUAR untuk pengeluaran.
+-- ----------------------------------------------------------------------------
+INSERT INTO public."CashLedger" (id, tanggal, tipe, jumlah, keterangan, "createdAt")
 VALUES
-  ('RT 05 / RW 08 Menteng Asri', '05', '08', 'Menteng Atas', 'Setiabudi',
-   'Jakarta Selatan', -6.1944000, 106.8229000,
-   'Bank Mandiri', '1370019283740', 'KAS RT 05 MENTENG ASRI');
+  ('21111111-1111-4111-8111-111111111101', NOW() - INTERVAL '80 days', 'MASUK',  4500000.00, 'Saldo awal kas RT', NOW()),
+  ('21111111-1111-4111-8111-111111111102', NOW() - INTERVAL '60 days', 'MASUK',  1950000.00, 'Iuran kebersihan bulan lalu', NOW()),
+  ('21111111-1111-4111-8111-111111111103', NOW() - INTERVAL '45 days', 'KELUAR',  650000.00, 'Honor petugas sampah', NOW()),
+  ('21111111-1111-4111-8111-111111111104', NOW() - INTERVAL '30 days', 'MASUK',  1800000.00, 'Iuran keamanan bulan ini', NOW()),
+  ('21111111-1111-4111-8111-111111111105', NOW() - INTERVAL '21 days', 'KELUAR',  420000.00, 'Perbaikan lampu jalan gang 2', NOW()),
+  ('21111111-1111-4111-8111-111111111106', NOW() - INTERVAL '7 days',  'KELUAR',  275000.00, 'Konsumsi rapat warga', NOW())
+ON CONFLICT (id) DO NOTHING;
 
--- Kategori siaga darurat (dari layar Tombol Siaga Darurat)
-INSERT INTO emergency_categories (code, name, title, description, icon) VALUES
-  ('security', 'Pos Ronda',     'Pencurian & Kamtib', 'Penyusup, keributan, atau gerak-gerik mencurigakan', 'local_police'),
-  ('fire',     'Damkar & Warga','Kebakaran / Gas',    'Ledakan tabung, korsleting listrik & api rumah',      'mode_heat'),
-  ('medical',  'Ambulans RW',   'Darurat Medis',      'Serangan jantung, pingsan & luka kritis warga',       'medical_services'),
-  ('disaster', 'Tim Reaksi',    'Pohon & Bencana',    'Pohon roboh, kabel putus & genangan air parah',       'storm');
+-- ----------------------------------------------------------------------------
+-- 3. Tagihan iuran (Invoice) milik akun demo
+-- status: BELUM_BAYAR, MENUNGGU_VERIFIKASI, LUNAS
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Invoice" (
+  id, "userId", bulan, tahun, "totalTagihan", status, "createdAt", "updatedAt"
+)
+VALUES
+  ('31111111-1111-4111-8111-111111111101', '11111111-1111-4111-8111-111111111111', 10, 2026, 150000.00, 'LUNAS',               NOW() - INTERVAL '60 days', NOW() - INTERVAL '58 days'),
+  ('31111111-1111-4111-8111-111111111102', '11111111-1111-4111-8111-111111111111', 11, 2026, 150000.00, 'MENUNGGU_VERIFIKASI', NOW() - INTERVAL '30 days', NOW() - INTERVAL '3 days'),
+  ('31111111-1111-4111-8111-111111111103', '11111111-1111-4111-8111-111111111111', 12, 2026, 150000.00, 'BELUM_BAYAR',         NOW() - INTERVAL '2 days',  NOW() - INTERVAL '2 days')
+ON CONFLICT (id) DO NOTHING;
 
--- Jenis iuran (dari layar Keuangan: 65.000 + 60.000 + 25.000 = 150.000)
-INSERT INTO bill_types (neighborhood_id, code, name, default_amount)
-SELECT n.id, v.code, v.name, v.amount
-FROM neighborhoods n
-CROSS JOIN (VALUES
-  ('sanitation', 'Iuran Kebersihan & Sampah',  65000),
-  ('security',   'Iuran Keamanan / Satpam',    60000),
-  ('social',     'Dana Sosial & Kas Kematian', 25000)
-) AS v(code, name, amount)
-WHERE n.rt = '05' AND n.rw = '08';
+-- ----------------------------------------------------------------------------
+-- 4. Pembayaran iuran (Payment)
+-- status: PENDING atau DITERIMA
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Payment" (
+  id, "invoiceId", "userId", jumlah, "buktiTransfer", status, "createdAt"
+)
+VALUES (
+  '41111111-1111-4111-8111-111111111101',
+  '31111111-1111-4111-8111-111111111102',
+  '11111111-1111-4111-8111-111111111111',
+  150000.00,
+  'demo/bukti-transfer-november.jpg',
+  'PENDING',
+  NOW() - INTERVAL '3 days'
+)
+ON CONFLICT (id) DO NOTHING;
 
--- Kategori berita
-INSERT INTO announcement_categories (code, name) VALUES
-  ('official',    'Pengumuman Resmi'),
-  ('environment', 'Kebersihan & Lingkungan'),
-  ('security',    'Keamanan'),
-  ('social',      'Bansos & Layanan'),
-  ('resident',    'Warta Warga');
+-- ----------------------------------------------------------------------------
+-- 5. Agenda kegiatan (Event)
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Event" (
+  id, judul, deskripsi, lokasi, "mulaiAt", "selesaiAt", latitude, longitude,
+  "createdAt", "updatedAt"
+)
+VALUES
+  (
+    '51111111-1111-4111-8111-111111111101',
+    'Kerja Bakti Bulan Lalu',
+    'Membersihkan saluran air dan area taman bersama warga RT 05.',
+    'Lapangan RT 05',
+    NOW() - INTERVAL '30 days',
+    NOW() - INTERVAL '30 days' + INTERVAL '3 hours',
+    -6.1944000, 106.8229000,
+    NOW(), NOW()
+  ),
+  (
+    '51111111-1111-4111-8111-111111111102',
+    'Rapat Evaluasi Keamanan',
+    'Evaluasi jadwal ronda dan penambahan CCTV di gerbang timur.',
+    'Balai RW 08',
+    NOW() + INTERVAL '12 days',
+    NOW() + INTERVAL '12 days' + INTERVAL '2 hours',
+    -6.1948000, 106.8231000,
+    NOW(), NOW()
+  ),
+  (
+    '51111111-1111-4111-8111-111111111103',
+    'Kerja Bakti Bulanan',
+    'Kerja bakti rutin membersihkan saluran air dan area taman.',
+    'Lapangan RT 05',
+    NOW() + INTERVAL '5 days',
+    NOW() + INTERVAL '5 days' + INTERVAL '3 hours',
+    -6.1944000, 106.8229000,
+    NOW(), NOW()
+  )
+ON CONFLICT (id) DO NOTHING;
 
--- Jenis surat (dari layar Form Pengajuan E-Surat)
-INSERT INTO letter_types (neighborhood_id, code, name, description, icon, is_popular)
-SELECT n.id, v.code, v.name, v.description, v.icon, v.is_popular
-FROM neighborhoods n
-CROSS JOIN (VALUES
-  ('skck',     'Pengantar SKCK',                  'Keperluan Kepolisian / Rekrutmen Kerja / BUMN',            'policy',                    TRUE),
-  ('domicile', 'Surat Keterangan Domisili',       'Bukti tempat tinggal sementara / buka rekening bank',      'location_away',             FALSE),
-  ('marriage', 'Pengantar Nikah (Model N1-N4)',   'Pengurusan pendaftaran pernikahan di KUA / Catatan Sipil', 'favorite',                  FALSE),
-  ('business', 'Keterangan Usaha (SKU)',          'Pengajuan KUR UMKM, izin usaha mikro, perbankan',          'storefront',                FALSE),
-  ('moving',   'Pindah Domisili / Ket. Kematian', 'Penerbitan surat jalan pindah KK atau akta lelayu',        'transfer_within_a_station', FALSE)
-) AS v(code, name, description, icon, is_popular)
-WHERE n.rt = '05' AND n.rw = '08';
+-- ----------------------------------------------------------------------------
+-- 6. Berita lingkungan (News)
+-- ----------------------------------------------------------------------------
+INSERT INTO public."News" (
+  id, "authorId", judul, konten, kategori, "gambarUrl", "createdAt", "updatedAt"
+)
+VALUES
+  (
+    '61111111-1111-4111-8111-111111111101',
+    '11111111-1111-4111-8111-111111111111',
+    'Jadwal Pengambilan Sampah Berubah',
+    'Mulai pekan depan, pengambilan sampah dilakukan pukul 06.00 WIB agar tidak menumpuk di depan rumah warga.',
+    'Lingkungan',
+    NULL,
+    NOW() - INTERVAL '6 days', NOW() - INTERVAL '6 days'
+  ),
+  (
+    '61111111-1111-4111-8111-111111111102',
+    '11111111-1111-4111-8111-111111111111',
+    'Pos Ronda Gang 2-3 Diresmikan',
+    'Pos ronda baru di Gang 2-3 sudah beroperasi dan dilengkapi lampu penerangan serta kotak P3K.',
+    'Keamanan',
+    NULL,
+    NOW() - INTERVAL '14 days', NOW() - INTERVAL '14 days'
+  ),
+  (
+    '61111111-1111-4111-8111-111111111103',
+    '11111111-1111-4111-8111-111111111111',
+    'Pendaftaran Bansos Dibuka',
+    'Warga yang memenuhi kriteria dapat mendaftar bantuan sosial di sekretariat RT sampai akhir bulan.',
+    'Pengumuman',
+    NULL,
+    NOW() - INTERVAL '20 days', NOW() - INTERVAL '20 days'
+  )
+ON CONFLICT (id) DO NOTHING;
 
--- Alur persetujuan dinamis per jenis surat
-INSERT INTO letter_type_steps (letter_type_id, step_order, approver_role, label)
-SELECT id, 1, 'rt_admin'::approver_role, 'Verifikasi Ketua RT'
-FROM letter_types;
+-- ----------------------------------------------------------------------------
+-- 7. Notifikasi warga (Notification)
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Notification" (id, "userId", judul, pesan, "isRead", "createdAt")
+VALUES
+  (
+    '71111111-1111-4111-8111-111111111101',
+    '11111111-1111-4111-8111-111111111111',
+    'Iuran November menunggu verifikasi',
+    'Bukti transfer iuran November sudah diterima dan sedang diverifikasi bendahara.',
+    FALSE,
+    NOW() - INTERVAL '3 days'
+  ),
+  (
+    '71111111-1111-4111-8111-111111111102',
+    '11111111-1111-4111-8111-111111111111',
+    'Agenda kerja bakti',
+    'Kerja bakti bulanan dijadwalkan akhir pekan depan pukul 07.00 WIB.',
+    TRUE,
+    NOW() - INTERVAL '5 days'
+  )
+ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO letter_type_steps (letter_type_id, step_order, approver_role, label)
-SELECT id, 2, 'super_admin'::approver_role, 'Pengesahan Pengurus RW'
-FROM letter_types
-WHERE code IN ('marriage', 'moving');
+-- ----------------------------------------------------------------------------
+-- 8. Inventaris (Asset) dan peminjaman (AssetLoan)
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Asset" (
+  id, "namaAset", kategori, kondisi, "stokTotal", "stokTersedia", "createdAt", "updatedAt"
+)
+VALUES
+  ('81111111-1111-4111-8111-111111111101', 'Tenda Lipat 3x3',        'Perlengkapan Acara', 'BAIK', 6, 5, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111102', 'Kursi Plastik',          'Perlengkapan Acara', 'BAIK', 80, 80, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111103', 'Speaker Portabel',       'Elektronik', 'BAIK', 2, 2, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111104', 'Mesin Pemotong Rumput',  'Peralatan Kerja', 'BAIK', 1, 0, NOW(), NOW())
+ON CONFLICT (id) DO NOTHING;
 
--- Inventaris alat RT (dari layar Katalog Inventaris)
-INSERT INTO inventory_items (neighborhood_id, name, description, category, total_stock)
-SELECT n.id, v.name, v.description, v.category, v.total_stock
-FROM neighborhoods n
-CROSS JOIN (VALUES
-  ('Tenda Terop 4x6m',              'Tenda untuk hajatan dan kegiatan warga', 'Perlengkapan Acara', 2),
-  ('Tangga Lipat Aluminium 3.8m',   'Tangga lipat aluminium',                 'Perkakas',           3),
-  ('Mesin Rumput Dorong Honda',     'Mesin pemotong rumput',                  'Perkakas',           1),
-  ('Kursi Lipat Chitose',           'Kursi lipat untuk acara warga',          'Perlengkapan Acara', 100),
-  ('Cangkul & Sekop Gotong Royong', 'Peralatan kerja bakti',                  'Perkakas',           10),
-  ('Sound System & Mic Wireless',   'Pengeras suara untuk kegiatan warga',    'Elektronik',         1)
-) AS v(name, description, category, total_stock)
-WHERE n.rt = '05' AND n.rw = '08';
+INSERT INTO public."AssetLoan" (
+  id, "assetId", "userId", "jumlahPinjam", "tanggalMulai", "tanggalSelesai",
+  status, "createdAt", "updatedAt"
+)
+VALUES (
+  '82111111-1111-4111-8111-111111111101',
+  '81111111-1111-4111-8111-111111111101',
+  '11111111-1111-4111-8111-111111111111',
+  1,
+  NOW() + INTERVAL '3 days',
+  NOW() + INTERVAL '4 days',
+  'DIAJUKAN',
+  NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- ----------------------------------------------------------------------------
+-- 9. Surat pengantar (Letter)
+-- status: PENDING, DIPROSES, SELESAI, DITOLAK
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Letter" (
+  id, "userId", "jenisSurat", keperluan, status, "qrToken", "filePdf",
+  "createdAt", "updatedAt"
+)
+VALUES
+  (
+    '91111111-1111-4111-8111-111111111101',
+    '11111111-1111-4111-8111-111111111111',
+    'Surat Pengantar Domisili',
+    'Keperluan pendaftaran sekolah anak.',
+    'SELESAI',
+    'demo-qr-domisili-0001',
+    'demo/surat-domisili.pdf',
+    NOW() - INTERVAL '25 days', NOW() - INTERVAL '24 days'
+  ),
+  (
+    '91111111-1111-4111-8111-111111111102',
+    '11111111-1111-4111-8111-111111111111',
+    'Surat Pengantar SKCK',
+    'Keperluan melengkapi berkas lamaran kerja.',
+    'PENDING',
+    NULL,
+    NULL,
+    NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'
+  )
+ON CONFLICT (id) DO NOTHING;
+
+-- ----------------------------------------------------------------------------
+-- 10. Buku tamu (Guest)
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Guest" (
+  id, "userId", "namaTamu", "nikTamu", hubungan, "tglMulai", "tglSelesai",
+  status, "createdAt"
+)
+VALUES (
+  'a1111111-1111-4111-8111-111111111101',
+  '11111111-1111-4111-8111-111111111111',
+  'Siti Rahmawati',
+  '3174012345670001',
+  'Keluarga',
+  NOW() - INTERVAL '1 day',
+  NOW() + INTERVAL '2 days',
+  'MENGINAP',
+  NOW() - INTERVAL '1 day'
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- ----------------------------------------------------------------------------
+-- 11. Absensi kegiatan (Attendance)
+-- fotoSelfie wajib; data ini fiktif untuk demo.
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Attendance" (
+  id, "eventId", "userId", "waktuAbsen", "fotoSelfie", latitude, longitude, "isMocked"
+)
+VALUES (
+  'b1111111-1111-4111-8111-111111111101',
+  '51111111-1111-4111-8111-111111111101',
+  '11111111-1111-4111-8111-111111111111',
+  NOW() - INTERVAL '30 days',
+  'demo/selfie-kerja-bakti.jpg',
+  -6.1944000,
+  106.8229000,
+  TRUE
+)
+ON CONFLICT DO NOTHING;
+
+COMMIT;
