@@ -110,6 +110,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 - [ ] `/api/health` merespons.
 - [ ] Flutter Web terbuka di port 5000.
 - [ ] Login akun demo berhasil dan saldo tampil.
+- [ ] `npm run verify:demo` di `backend/` menampilkan empat pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.

@@ -130,6 +130,7 @@ flutter test
 
 cd ../backend
 npm test
+npm run verify:demo   # dengan backend sudah berjalan
 ```
 
 CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).

@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+
+/**
+ * Pemeriksaan kesiapan demo SapuLidi.
+ *
+ * Menjalankan backend yang sudah aktif, lalu memeriksa:
+ * 1. health check,
+ * 2. login akun demo,
+ * 3. profil warga,
+ * 4. ringkasan keuangan.
+ *
+ * Pemakaian:
+ *   node scripts/verify-demo.js
+ *   BASE_URL=http://localhost:3000 node scripts/verify-demo.js
+ */
+
+const baseUrl = (
+  process.env.BASE_URL ||
+  `http://localhost:${process.env.PORT || 3000}`
+).replace(/\/+$/, '');
+
+const demoNoHp = process.env.DEMO_NO_HP || '081200000001';
+const demoPassword = process.env.DEMO_PASSWORD || 'DemoSapuLidi2026!';
+
+const checks = [];
+
+function record(name, ok, detail) {
+  checks.push({ name, ok, detail });
+  const mark = ok ? 'OK  ' : 'GAGAL';
+  console.log(`[${mark}] ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+async function requestJson(path, options = {}) {
+  const response = await fetch(`${baseUrl}${path}`, options);
+  let body = null;
+
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  return { response, body };
+}
+
+function fail(message) {
+  throw new Error(message);
+}
+
+async function run() {
+  console.log(`Memeriksa ${baseUrl}\n`);
+
+  const health = await requestJson('/api/health');
+  record(
+    'Health check',
+    health.response.ok && health.body?.success === true,
+    health.body?.message,
+  );
+
+  const login = await requestJson('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ noHp: demoNoHp, password: demoPassword }),
+  });
+
+  const token = login.body?.data?.accessToken;
+  const user = login.body?.data?.user;
+
+  record(
+    'Login akun demo',
+    login.response.ok && Boolean(token),
+    user ? `${user.nama} (${user.role})` : login.body?.message,
+  );
+
+  if (!token) {
+    fail('Token tidak diterima; pemeriksaan berikutnya dilewati.');
+  }
+
+  const authHeaders = { Authorization: `Bearer ${token}` };
+
+  const me = await requestJson('/api/v1/auth/me', { headers: authHeaders });
+  record(
+    'Profil /auth/me',
+    me.response.ok &&
+      me.body?.success === true &&
+      Boolean(me.body?.data?.nama),
+    me.body?.data?.blokRumah
+      ? `Blok ${me.body.data.blokRumah} No. ${me.body.data.noRumah}`
+      : me.body?.message,
+  );
+
+  const finance = await requestJson('/api/v1/finance/summary', {
+    headers: authHeaders,
+  });
+  const kas = finance.body?.data?.kas;
+
+  record(
+    'Ringkasan keuangan',
+    finance.response.ok &&
+      finance.body?.success === true &&
+      kas != null,
+    kas
+      ? `saldo Rp${Number(kas.saldo).toLocaleString('id-ID')}, ` +
+        `${finance.body.data.tagihan?.length ?? 0} tagihan, ` +
+        `${finance.body.data.pembayaran?.length ?? 0} pembayaran`
+      : finance.body?.message,
+  );
+}
+
+run()
+  .catch((error) => {
+    record('Pemeriksaan berhenti', false, error.message);
+  })
+  .finally(() => {
+    const failed = checks.filter((check) => !check.ok);
+
+    console.log('');
+
+    if (failed.length === 0) {
+      console.log('Semua pemeriksaan lulus. Aplikasi siap didemokan.');
+      process.exit(0);
+    }
+
+    console.log(`${failed.length} pemeriksaan gagal.`);
+    console.log('Pastikan backend berjalan, database berisi seed demo, dan');
+    console.log('akun demo dapat login.');
+    process.exit(1);
+  });

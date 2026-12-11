@@ -10,6 +10,7 @@ npm install
 npm run dev      # nodemon
 npm start        # node src/server.js
 npm test         # node --test "tests/**/*.test.js"
+npm run verify:demo  # cek kesehatan backend + akun demo + endpoint
 ```
 
 ## Struktur
