@@ -8,7 +8,8 @@
  * 2. login akun demo,
  * 3. profil warga,
  * 4. ringkasan keuangan,
- * 5. daftar buku tamu.
+ * 5. daftar buku tamu,
+ * 6. katalog dan riwayat e-surat.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -120,6 +121,30 @@ async function run() {
     Array.isArray(guestList)
       ? `${guestList.length} laporan tamu`
       : guests.body?.message,
+  );
+
+  const letterTypes = await requestJson('/api/v1/letters/types', {
+    headers: authHeaders,
+  });
+  const typeList = letterTypes.body?.data?.types;
+
+  const letters = await requestJson('/api/v1/letters', {
+    headers: authHeaders,
+  });
+  const letterList = letters.body?.data?.letters;
+
+  record(
+    'Katalog & riwayat e-surat',
+    letterTypes.response.ok &&
+      letterTypes.body?.success === true &&
+      Array.isArray(typeList) &&
+      typeList.length > 0 &&
+      letters.response.ok &&
+      letters.body?.success === true &&
+      Array.isArray(letterList),
+    Array.isArray(typeList) && Array.isArray(letterList)
+      ? `${typeList.length} jenis surat, ${letterList.length} pengajuan`
+      : letters.body?.message || letterTypes.body?.message,
   );
 }
 

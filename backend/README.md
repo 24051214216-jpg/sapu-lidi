@@ -28,8 +28,9 @@ src/
 └── utils/              # AppError, jwt, hash, response helper
 ```
 
-Hanya modul yang benar-benar dipakai yang terisi: autentikasi dan keuangan read-only.
-File route/service lain masih kosong sebagai placeholder modul berikutnya.
+Hanya modul yang benar-benar dipakai yang terisi: autentikasi, keuangan
+read-only, buku tamu, dan e-surat. File route/service lain masih kosong sebagai
+placeholder modul berikutnya.
 
 ## Konfigurasi
 

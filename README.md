@@ -20,11 +20,12 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Dashboard profil warga (`GET /auth/me`) | Berjalan |
 | Keuangan read-only (kas RT, tagihan, riwayat pembayaran) | Berjalan end-to-end |
 | Buku tamu (lapor, daftar/riwayat, tandai selesai) | Berjalan end-to-end |
+| E-Surat (ajukan, riwayat, status, verifikasi Ketua RT) | Berjalan end-to-end |
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
 | Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
-| E-surat, inventaris, absensi, SOS, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
-| Test otomatis | Auth + finance + buku tamu (Flutter dan Node.js) |
+| Inventaris, absensi, SOS, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
+| Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
 Langkah demonstrasi aplikasi ada di `docs/04-deliver/demo-runbook.md`.
@@ -119,6 +120,14 @@ Base URL: `/api/v1`.
 | POST | `/auth/password/reset` | - | Reset password dengan reset token |
 | GET | `/auth/me` | Bearer | Profil warga yang sedang login |
 | GET | `/finance/summary` | Bearer | Kas RT, tagihan, dan riwayat pembayaran |
+| GET | `/guests` | Bearer | Daftar/riwayat laporan tamu sesuai peran |
+| POST | `/guests` | Bearer | Warga melaporkan kunjungan tamu |
+| PATCH | `/guests/{id}/checkout` | Bearer | Menandai tamu selesai menginap |
+| GET | `/letters/types` | Bearer | Katalog jenis surat yang tersedia |
+| GET | `/letters` | Bearer | Riwayat pengajuan surat sesuai peran |
+| POST | `/letters` | Bearer (WARGA) | Mengajukan surat baru |
+| GET | `/letters/{id}` | Bearer | Detail pengajuan surat |
+| PATCH | `/letters/{id}/status` | Bearer (KETUA_RT) | Mengubah status pengajuan |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 
@@ -146,7 +155,10 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 
 ## Batasan yang diketahui
 
-- Modul bisnis selain keuangan read-only belum punya API.
+- Modul bisnis selain autentikasi, keuangan read-only, buku tamu, dan e-surat
+  belum punya API.
+- E-Surat belum menerbitkan nomor surat resmi, PDF, QR Code, atau tanda tangan
+  digital; perubahan status dilakukan Ketua RT.
 - Belum ada refresh token, endpoint logout server, atau mekanisme pencabutan token.
 - Beberapa halaman masih menampilkan data simulasi lokal dan diberi label jelas.
 - `docs/` dan `api/` sebagian masih berupa placeholder untuk modul yang belum dibuat.

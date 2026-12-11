@@ -286,6 +286,168 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /letters/types:
+    get:
+      tags: [E-Surat]
+      summary: Katalog jenis surat yang tersedia
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar jenis surat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      types:
+                        type: array
+                        items: { $ref: '#/components/schemas/LetterType' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /letters:
+    get:
+      tags: [E-Surat]
+      summary: Riwayat pengajuan surat
+      description: >
+        Warga menerima pengajuan miliknya. `KETUA_RT` dan `KOORDINATOR`
+        menerima seluruh pengajuan lingkungan.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, DIPROSES, SELESAI, DITOLAK]
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Daftar pengajuan surat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      letters:
+                        type: array
+                        items: { $ref: '#/components/schemas/Letter' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [E-Surat]
+      summary: Mengajukan surat baru (khusus warga)
+      description: >
+        Pengajuan selalu dimiliki akun yang login dan diawali status `PENDING`.
+        Nomor surat resmi, PDF, QR Code, dan tanda tangan digital belum
+        diterbitkan pada tahap ini.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLetterRequest' }
+      responses:
+        '201':
+          description: Pengajuan surat tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      letter: { $ref: '#/components/schemas/Letter' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /letters/{id}:
+    get:
+      tags: [E-Surat]
+      summary: Detail pengajuan surat
+      description: >
+        Pemilik pengajuan atau pengurus berwenang (`KETUA_RT`,
+        `KOORDINATOR`) dapat membuka detail.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detail pengajuan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      letter: { $ref: '#/components/schemas/Letter' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /letters/{id}/status:
+    patch:
+      tags: [E-Surat]
+      summary: Mengubah status pengajuan (khusus Ketua RT)
+      description: >
+        Hanya `KETUA_RT` yang berwenang. Transisi yang diizinkan:
+        `PENDING` ke `DIPROSES`/`SELESAI`/`DITOLAK`, `DIPROSES` ke
+        `SELESAI`/`DITOLAK`. Status `SELESAI` dan `DITOLAK` bersifat final.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateLetterStatusRequest' }
+      responses:
+        '200':
+          description: Status pengajuan diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      letter: { $ref: '#/components/schemas/Letter' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -398,6 +560,53 @@ components:
           type: string
           format: date
           description: Harus setelah `tglMulai`.
+    LetterType:
+      type: object
+      properties:
+        jenisSurat: { type: string }
+        deskripsi: { type: string }
+    Letter:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kodePengajuan:
+          type: string
+          example: ES-91111111
+          description: Referensi tampilan, bukan nomor surat resmi.
+        userId: { type: string, format: uuid }
+        jenisSurat: { type: string }
+        keperluan: { type: string }
+        status:
+          type: string
+          enum: [PENDING, DIPROSES, SELESAI, DITOLAK]
+        statusLabel: { type: string, example: Menunggu Verifikasi }
+        isFinal: { type: boolean }
+        namaPemohon: { type: string, nullable: true }
+        noHpPemohon: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    CreateLetterRequest:
+      type: object
+      required: [jenisSurat, keperluan]
+      properties:
+        jenisSurat:
+          type: string
+          enum:
+            - Surat Pengantar RT
+            - Surat Keterangan Domisili
+            - Pengantar Nikah (Model N1-N4)
+            - Keterangan Usaha (SKU)
+            - Pindah Domisili / Keterangan Kematian
+        keperluan: { type: string, minLength: 10, maxLength: 500 }
+    UpdateLetterStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [PENDING, DIPROSES, SELESAI, DITOLAK]
     SuccessEnvelope:
       type: object
       properties:

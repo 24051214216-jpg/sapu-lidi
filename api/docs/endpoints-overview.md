@@ -93,11 +93,64 @@ Contoh response (diringkas):
 }
 ```
 
+## E-Surat
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/letters/types` | - | Bearer | Katalog 5 jenis surat yang tersedia pada form |
+| GET | `/letters` | - (query `status`, `limit` opsional) | Bearer | Warga: pengajuan miliknya. `KETUA_RT`/`KOORDINATOR`: seluruh pengajuan |
+| POST | `/letters` | `jenisSurat`, `keperluan` | Bearer (WARGA) | Menyimpan pengajuan baru, status awal `PENDING` |
+| GET | `/letters/{id}` | - | Bearer | Detail untuk pemilik atau pengurus berwenang |
+| PATCH | `/letters/{id}/status` | `status` | Bearer (KETUA_RT) | Mengubah status sesuai transisi yang diizinkan |
+
+Aturan bisnis dan validasi:
+
+- `jenisSurat` harus salah satu dari 5 kategori pada form. Katalog ini
+  disimpan di backend dan sama dengan daftar pada halaman E-Surat.
+- `keperluan` 10–500 karakter.
+- Hanya peran `WARGA` yang dapat mengajukan surat.
+- `KETUA_RT` dan `KOORDINATOR` dapat melihat seluruh pengajuan.
+- Hanya `KETUA_RT` yang dapat mengubah status.
+- Transisi: `PENDING` → `DIPROSES`/`SELESAI`/`DITOLAK`;
+  `DIPROSES` → `SELESAI`/`DITOLAK`. `SELESAI` dan `DITOLAK` final.
+- `kodePengajuan` hanya referensi tampilan (contoh `ES-91111111`), bukan
+  nomor surat resmi.
+- Tabel `public."Letter"` tidak memiliki kolom nomor surat, alasan penolakan,
+  approval berjenjang, PDF, atau tanda tangan digital. Fitur tersebut tidak
+  diklaim tersedia.
+
+Contoh response (diringkas):
+
+```json
+{
+  "success": true,
+  "message": "Daftar pengajuan surat berhasil diambil.",
+  "data": {
+    "letters": [
+      {
+        "id": "91111111-1111-4111-8111-111111111102",
+        "kodePengajuan": "ES-91111111",
+        "jenisSurat": "Surat Pengantar RT",
+        "keperluan": "Untuk administrasi sekolah anak.",
+        "status": "PENDING",
+        "statusLabel": "Menunggu Verifikasi",
+        "isFinal": false,
+        "namaPemohon": "Budi Santoso (Demo)",
+        "blokRumah": "A",
+        "noRumah": "1",
+        "createdAt": "2026-12-09T08:00:00.000Z"
+      }
+    ],
+    "total": 1
+  }
+}
+```
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (surat, inventaris, absensi, agenda, berita, SOS,
-notifikasi, admin) **belum tersedia**.
+Endpoint modul lain (inventaris, absensi, agenda, berita, SOS, notifikasi,
+admin) **belum tersedia**.

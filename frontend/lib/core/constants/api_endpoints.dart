@@ -23,6 +23,9 @@ abstract final class ApiEndpoints {
   // Buku tamu.
   static const String guests = '/guests';
 
+  // E-Surat.
+  static const String letters = '/letters';
+
   // Health check.
   static const String health = '/health';
 }

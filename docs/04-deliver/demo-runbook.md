@@ -13,11 +13,11 @@ bukan rencana.
 | Sesi tersimpan | Tutup lalu buka aplikasi, langsung masuk dashboard | Berjalan |
 | Kas RT dan iuran | `GET /finance/summary`, kartu saldo, tagihan, riwayat | Berjalan |
 | Buku tamu | Form, `GET/POST /guests`, `PATCH /guests/{id}/checkout` | Berjalan |
+| E-Surat | Form, `GET /letters/types`, `GET/POST /letters`, `PATCH /letters/{id}/status` | Berjalan |
 | Logout | Kembali ke onboarding dan sesi lokal dihapus | Berjalan |
 
-Modul e-surat, inventaris, absensi, SOS, berita, dan aspirasi masih
-menampilkan data simulasi lokal. Jangan mengklaim modul tersebut sudah
-terhubung ke database.
+Modul inventaris, absensi, SOS, berita, dan aspirasi masih menampilkan data
+simulasi lokal. Jangan mengklaim modul tersebut sudah terhubung ke database.
 
 ## Persiapan sekali di awal
 
@@ -90,12 +90,18 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    bahwa laporan langsung muncul di tab "Daftar & Riwayat" dan tombol
    "Tandai Selesai" memindahkan tamu ke riwayat. NIK tampil tersamarkan.
    Refresh halaman untuk membuktikan data berasal dari PostgreSQL.
-6. **Registrasi (opsional, jika email siap)** — tunjukkan form registrasi dan
+6. **E-Surat** — buka menu E-Surat. Pilih salah satu dari 5 kategori surat,
+   tulis keperluan minimal 10 karakter, lalu kirim. Tunjukkan dialog berhasil
+   dengan ID pengajuan dan status awal "Menunggu Verifikasi". Buka Riwayat
+   Pengajuan untuk melihat data tersimpan dari PostgreSQL. Jelaskan bahwa
+   perubahan status dilakukan Ketua RT, sedangkan pengajuan baru hanya dapat
+   dibuat akun warga; PDF/QR resmi belum diterbitkan pada tahap ini.
+7. **Registrasi (opsional, jika email siap)** — tunjukkan form registrasi dan
    jelaskan alur OTP ke email. Jangan mendaftar dengan email yang tidak bisa
    diakses saat demo.
-7. **Sesi** — tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
+8. **Sesi** — tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
    langsung membuka dashboard tanpa login ulang.
-8. **Logout** — tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
+9. **Logout** — tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
    onboarding.
 
 ## Jika ada masalah saat demo
@@ -106,6 +112,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 | Login gagal | Salah password atau akun belum aktif | Pakai akun demo; cek `status` dan `emailVerifiedAt` di database |
 | Data keuangan kosong | Seed belum dijalankan | Jalankan `seed-demo-data.sql` |
 | Buku tamu kosong | Belum ada laporan milik akun demo | Buat satu laporan tamu lewat form, lalu refresh |
+| E-surat kosong | Belum ada pengajuan milik akun demo | Ajukan satu surat lewat form, lalu buka Riwayat Pengajuan |
 | Error CORS di console browser | Origin tidak terdaftar | Tambahkan `http://localhost:5000` ke `CORS_ORIGIN`, restart backend |
 | `flutter run` gagal build web | Cache atau Wasm dry run | `flutter clean && flutter pub get`; build manual dengan `flutter build web --no-wasm-dry-run` |
 | OTP email tidak terkirim | Kredensial Brevo salah atau tanpa internet | Lewati bagian registrasi, fokus ke login dan keuangan |
@@ -117,7 +124,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 - [ ] `/api/health` merespons.
 - [ ] Flutter Web terbuka di port 5000.
 - [ ] Login akun demo berhasil dan saldo tampil.
-- [ ] `npm run verify:demo` di `backend/` menampilkan lima pemeriksaan OK.
+- [ ] `npm run verify:demo` di `backend/` menampilkan enam pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.
@@ -125,7 +132,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 ## Kalimat batasan yang jujur
 
 Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
-end-to-end adalah autentikasi, profil, keuangan read-only, dan buku tamu.
-Modul lain sudah memiliki rancangan UI dan akan diintegrasikan pada tahap
-berikutnya. Database dan API sudah dipisahkan sehingga penambahan modul tidak
-mengubah arsitektur.
+end-to-end adalah autentikasi, profil, keuangan read-only, buku tamu, dan
+e-surat. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan pada
+tahap berikutnya. Database dan API sudah dipisahkan sehingga penambahan modul
+tidak mengubah arsitektur.

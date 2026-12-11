@@ -32,6 +32,8 @@ lib/
     ├── auth/           # login, registrasi, OTP, reset password, profil
     ├── home/           # dashboard, profil, navigasi utama
     ├── finance/        # kas RT, tagihan, riwayat pembayaran (terhubung API)
+    ├── guest_book/     # buku tamu (terhubung API)
+    ├── e_letter/       # E-Surat: form, riwayat, status (terhubung API)
     ├── onboarding/
     └── ...             # modul lain: UI ada, sebagian masih simulasi lokal
 ```
@@ -47,4 +49,5 @@ mengembalikan pengguna ke onboarding.
 
 - Logout hanya menghapus sesi lokal karena backend belum menyediakan endpoint
   pencabutan token.
-- Modul selain auth dan finance masih memakai data simulasi lokal.
+- Modul selain auth, finance, buku tamu, dan e-surat masih memakai data
+  simulasi lokal.

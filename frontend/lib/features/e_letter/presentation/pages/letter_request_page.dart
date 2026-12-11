@@ -1,65 +1,146 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../../../../core/network/dio_client.dart';
+import '../../data/datasources/letter_remote_datasource.dart';
+import '../../data/repositories/e_letter_repository_impl.dart';
+import '../../domain/entities/letter_request.dart';
+import '../../domain/entities/letter_type.dart';
+import '../../domain/repositories/e_letter_repository.dart';
+import '../../domain/usecases/get_letter_history.dart';
+import '../../domain/usecases/get_letter_types.dart';
+import '../../domain/usecases/submit_letter_request.dart';
+import '../../domain/usecases/update_letter_status.dart';
+
+const Color _primary = Color(0xFF006130);
+const Color _primaryContainer = Color(0xFF107C41);
+const Color _green = Color(0xFF107C41);
+const Color _background = Color(0xFFFAF8FF);
+const Color _surface = Color(0xFFFFFFFF);
+const Color _surfaceLow = Color(0xFFF2F3FF);
+const Color _surfaceHigh = Color(0xFFE2E7FF);
+const Color _ink = Color(0xFF17251C);
+const Color _muted = Color(0xFF718078);
+const Color _tertiary = Color(0xFF005988);
+const Color _danger = Color(0xFFB42318);
+
+const List<IconData> _letterTypeIcons = [
+  Icons.description_outlined,
+  Icons.home_work_outlined,
+  Icons.favorite_outline_rounded,
+  Icons.storefront_outlined,
+  Icons.transfer_within_a_station,
+];
+
+IconData _iconForType(int index) {
+  return index < _letterTypeIcons.length
+      ? _letterTypeIcons[index]
+      : Icons.description_outlined;
+}
+
+String _formatDate(DateTime date) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+
+  return '${date.day} ${months[date.month - 1]} ${date.year}';
+}
+
+String _formatDateTime(DateTime date) {
+  final hour = date.hour.toString().padLeft(2, '0');
+  final minute = date.minute.toString().padLeft(2, '0');
+
+  return '${_formatDate(date)} • $hour:$minute';
+}
+
+String _statusLabel(String status) {
+  switch (status) {
+    case 'PENDING':
+      return 'Menunggu Verifikasi';
+    case 'DIPROSES':
+      return 'Sedang Diproses';
+    case 'SELESAI':
+      return 'Selesai';
+    case 'DITOLAK':
+      return 'Ditolak';
+    default:
+      return status;
+  }
+}
+
+String _errorMessage(Object error) {
+  if (error is DioException) {
+    final statusCode = error.response?.statusCode;
+    final data = error.response?.data;
+    final serverMessage = data is Map ? data['message']?.toString() : null;
+
+    if (statusCode == 401) {
+      return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+    }
+
+    if (serverMessage != null && serverMessage.isNotEmpty) {
+      return serverMessage;
+    }
+
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError) {
+      return 'Tidak dapat terhubung ke server SapuLidi. '
+          'Pastikan backend berjalan lalu coba lagi.';
+    }
+  }
+
+  return 'Permintaan belum dapat diproses. Silakan coba lagi.';
+}
 
 class LetterRequestPage extends StatefulWidget {
   const LetterRequestPage({
     super.key,
     required this.user,
+    this.repository,
   });
 
   final Map<String, dynamic> user;
+
+  /// Dapat diisi saat pengujian agar halaman tidak memanggil jaringan.
+  final ELetterRepository? repository;
 
   @override
   State<LetterRequestPage> createState() => _LetterRequestPageState();
 }
 
 class _LetterRequestPageState extends State<LetterRequestPage> {
-  static const Color _primary = Color(0xFF006130);
-  static const Color _primaryContainer = Color(0xFF107C41);
-  static const Color _background = Color(0xFFFAF8FF);
-  static const Color _surface = Color(0xFFFFFFFF);
-  static const Color _surfaceLow = Color(0xFFF2F3FF);
-  static const Color _surfaceHigh = Color(0xFFE2E7FF);
-  static const Color _ink = Color(0xFF17251C);
-  static const Color _muted = Color(0xFF718078);
-  static const Color _tertiary = Color(0xFF005988);
-
   final _formKey = GlobalKey<FormState>();
   final _purposeController = TextEditingController();
   late final TextEditingController _phoneController;
 
+  late final ELetterRepository _repository;
+  late final GetLetterTypes _getLetterTypes;
+  late final SubmitLetterRequest _submitLetterRequest;
+
+  List<LetterType> _types = const [];
+  bool _loadingTypes = true;
+  String? _typesError;
   int? _selectedType;
   bool _submitting = false;
 
-  static final List<_LetterType> _types = [
-    _LetterType(
-      title: 'Surat Pengantar RT',
-      description: 'Pengantar administrasi dan keperluan warga',
-      icon: Icons.description_outlined,
-    ),
-    _LetterType(
-      title: 'Surat Keterangan Domisili',
-      description: 'Bukti tempat tinggal sementara / buka rekening bank',
-      icon: Icons.home_work_outlined,
-    ),
-    _LetterType(
-      title: 'Pengantar Nikah (Model N1-N4)',
-      description: 'Pengurusan pendaftaran pernikahan di KUA / Catatan Sipil',
-      icon: Icons.favorite_outline_rounded,
-    ),
-    _LetterType(
-      title: 'Keterangan Usaha (SKU)',
-      description: 'Pengajuan KUR UMKM, izin usaha mikro, perbankan',
-      icon: Icons.storefront_outlined,
-    ),
-    _LetterType(
-      title: 'Pindah Domisili / Keterangan Kematian',
-      description: 'Penerbitan surat jalan pindah KK atau akta lelayu',
-      icon: Icons.transfer_within_a_station,
-    ),
-  ];
+  String get _role => widget.user['role']?.toString() ?? 'WARGA';
 
-  static final List<_LetterRecord> _records = [];
+  bool get _isReviewer => _role == 'KETUA_RT' || _role == 'KOORDINATOR';
+
+  bool get _canSubmit => _role == 'WARGA';
 
   String get _name {
     final value = widget.user['nama']?.toString().trim();
@@ -85,19 +166,6 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
 
   String get _initial => _name.isEmpty ? 'W' : _name[0].toUpperCase();
 
-  @override
-  void initState() {
-    super.initState();
-    _phoneController = TextEditingController(text: _phone);
-  }
-
-  @override
-  void dispose() {
-    _purposeController.dispose();
-    _phoneController.dispose();
-    super.dispose();
-  }
-
   TextStyle get _heading => GoogleFonts.plusJakartaSans(
         color: _ink,
         fontWeight: FontWeight.w800,
@@ -108,10 +176,72 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
         fontSize: 12,
       );
 
+  @override
+  void initState() {
+    super.initState();
+    _phoneController = TextEditingController(text: _phone);
+    _repository = widget.repository ??
+        ELetterRepositoryImpl(
+          LetterRemoteDataSource(DioClient.create()),
+        );
+    _getLetterTypes = GetLetterTypes(_repository);
+    _submitLetterRequest = SubmitLetterRequest(_repository);
+
+    if (_canSubmit) {
+      _loadTypes();
+    }
+  }
+
+  @override
+  void dispose() {
+    _purposeController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadTypes() async {
+    setState(() {
+      _loadingTypes = true;
+      _typesError = null;
+    });
+
+    try {
+      final types = await _getLetterTypes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _types = types;
+        _loadingTypes = false;
+        if (_selectedType != null && _selectedType! >= types.length) {
+          _selectedType = null;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingTypes = false;
+        _typesError = _errorMessage(error);
+      });
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message, style: GoogleFonts.inter(fontSize: 12)),
+        backgroundColor: _green,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.inter(fontSize: 12)),
+        backgroundColor: _danger,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -124,9 +254,8 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
         title: Text('Bantuan Pengajuan E-Surat', style: _heading),
         content: Text(
           'Pilih kategori surat yang dibutuhkan, tuliskan tujuan pengajuan '
-          'minimal 10 karakter, lalu pastikan nomor WhatsApp aktif. '
-          'Pengajuan simulasi akan tercatat pada riwayat selama aplikasi '
-          'masih berjalan.',
+          'minimal 10 karakter, lalu kirim. Pengajuan tersimpan di database '
+          'SapuLidi dan statusnya dapat dipantau di Riwayat Pengajuan.',
           style: _body.copyWith(height: 1.6),
         ),
         actions: [
@@ -139,10 +268,24 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
     );
   }
 
+  void _openHistory() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LetterHistoryPage(
+          repository: _repository,
+          viewerRole: _role,
+          isStaffView: _isReviewer,
+          title: 'Riwayat Pengajuan E-Surat',
+        ),
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
 
-    if (_selectedType == null) {
+    if (_selectedType == null || _selectedType! >= _types.length) {
       _showMessage('Pilih kategori surat terlebih dahulu.');
       return;
     }
@@ -151,26 +294,31 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
 
     setState(() => _submitting = true);
 
-    await Future<void>.delayed(const Duration(milliseconds: 700));
+    try {
+      final letter = await _submitLetterRequest(
+        jenisSurat: _types[_selectedType!].jenisSurat,
+        keperluan: _purposeController.text.trim(),
+      );
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    final now = DateTime.now();
-    final record = _LetterRecord(
-      id: 'ES-${now.millisecondsSinceEpoch}',
-      applicant: _name,
-      category: _types[_selectedType!].title,
-      purpose: _purposeController.text.trim(),
-      phone: _phoneController.text.trim(),
-      date: now,
-      status: 'Menunggu Verifikasi RT',
-    );
+      setState(() {
+        _submitting = false;
+        _purposeController.clear();
+        _selectedType = null;
+      });
 
-    _records.insert(0, record);
+      await _showSubmitSuccess(letter);
+    } catch (error) {
+      if (!mounted) return;
 
-    setState(() => _submitting = false);
+      setState(() => _submitting = false);
+      _showError(_errorMessage(error));
+    }
+  }
 
-    await showDialog<void>(
+  Future<void> _showSubmitSuccess(LetterRequest letter) async {
+    final openHistory = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
@@ -196,9 +344,9 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
             ),
             const SizedBox(height: 9),
             Text(
-              'Simulasi pengajuan surat berhasil dibuat. '
-              'Pengajuan tercatat dengan nomor ${record.id}. '
-              'Data belum dikirim ke server.',
+              'Pengajuan ${letter.jenisSurat} berhasil disimpan. '
+              'ID pengajuan ${letter.kodePengajuan}. '
+              'Status awal: ${letter.statusLabel}.',
               textAlign: TextAlign.center,
               style: _body.copyWith(height: 1.6),
             ),
@@ -206,6 +354,10 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Lihat Riwayat'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: _primary,
@@ -213,19 +365,42 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              Navigator.pop(context);
-            },
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Selesai'),
           ),
         ],
       ),
     );
+
+    if (!mounted) return;
+
+    if (openHistory == true) {
+      _openHistory();
+    } else {
+      Navigator.maybePop(context);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isReviewer) {
+      return LetterHistoryPage(
+        repository: _repository,
+        viewerRole: _role,
+        isStaffView: true,
+        title: 'Pengajuan E-Surat Warga',
+      );
+    }
+
+    if (!_canSubmit) {
+      return LetterHistoryPage(
+        repository: _repository,
+        viewerRole: _role,
+        isStaffView: false,
+        title: 'Riwayat Pengajuan E-Surat',
+      );
+    }
+
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
@@ -247,14 +422,7 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
         actions: [
           IconButton(
             tooltip: 'Riwayat Pengajuan',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => LetterHistoryPage(records: _records),
-                ),
-              );
-            },
+            onPressed: _openHistory,
             icon: const Icon(Icons.history_rounded, color: _muted),
           ),
           IconButton(
@@ -477,7 +645,6 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(
-                  // PERBAIKAN: Mengganti Icons.home_pin_rounded menjadi Icons.location_on_rounded
                   Icons.location_on_rounded,
                   color: _primary,
                   size: 19,
@@ -565,89 +732,164 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
           style: _body.copyWith(fontSize: 10),
         ),
         const SizedBox(height: 12),
-        ...List.generate(_types.length, (index) {
-          final type = _types[index];
-          final selected = _selectedType == index;
+        if (_loadingTypes)
+          _categoryStateCard(
+            icon: Icons.hourglass_empty_rounded,
+            title: 'Memuat jenis surat...',
+          )
+        else if (_typesError != null)
+          _categoryStateCard(
+            icon: Icons.cloud_off_rounded,
+            title: 'Jenis surat belum dapat dimuat',
+            description: _typesError,
+            onRetry: _loadTypes,
+          )
+        else if (_types.isEmpty)
+          _categoryStateCard(
+            icon: Icons.description_outlined,
+            title: 'Belum ada jenis surat tersedia',
+            description: 'Silakan hubungi pengurus RT untuk informasi layanan.',
+          )
+        else
+          for (var index = 0; index < _types.length; index++)
+            _buildTypeTile(index),
+      ],
+    );
+  }
 
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 9),
-            child: Material(
-              color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+  Widget _categoryStateCard({
+    required IconData icon,
+    required String title,
+    String? description,
+    VoidCallback? onRetry,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFE5EAE7)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: _muted, size: 28),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
+          ),
+          if (description != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 9,
+                height: 1.5,
+                color: _muted,
+              ),
+            ),
+          ],
+          if (onRetry != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              label: const Text('Coba lagi'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTypeTile(int index) {
+    final type = _types[index];
+    final selected = _selectedType == index;
+    final icon = _iconForType(index);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          onTap: () => setState(() => _selectedType = index),
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(13),
-              child: InkWell(
-                onTap: () => setState(() => _selectedType = index),
-                borderRadius: BorderRadius.circular(13),
-                child: Container(
-                  padding: const EdgeInsets.all(13),
+              border: Border.all(
+                color: selected ? _primary : const Color(0xFFE5EAE7),
+                width: selected ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                      color: selected ? _primary : const Color(0xFFE5EAE7),
-                      width: selected ? 1.4 : 1,
-                    ),
+                    color: selected ? _primary : _surfaceHigh,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Row(
+                  child: Icon(
+                    icon,
+                    color: selected ? Colors.white : _muted,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 43,
-                        height: 43,
-                        decoration: BoxDecoration(
-                          color: selected ? _primary : _surfaceHigh,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          type.icon,
-                          color: selected ? Colors.white : _muted,
-                          size: 21,
+                      Text(
+                        type.jenisSurat,
+                        style: GoogleFonts.inter(
+                          color: _ink,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              type.title,
-                              style: GoogleFonts.inter(
-                                color: _ink,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              type.description,
-                              style: GoogleFonts.inter(
-                                color: _muted,
-                                fontSize: 9,
-                                height: 1.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 23,
-                        height: 23,
-                        decoration: BoxDecoration(
-                          color: selected ? _primary : _surfaceHigh,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          color: selected ? Colors.white : Colors.transparent,
-                          size: 15,
+                      const SizedBox(height: 4),
+                      Text(
+                        type.deskripsi,
+                        style: GoogleFonts.inter(
+                          color: _muted,
+                          fontSize: 9,
+                          height: 1.4,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 23,
+                  height: 23,
+                  decoration: BoxDecoration(
+                    color: selected ? _primary : _surfaceHigh,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    color: selected ? Colors.white : Colors.transparent,
+                    size: 15,
+                  ),
+                ),
+              ],
             ),
-          );
-        }),
-      ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -674,6 +916,7 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
           controller: _purposeController,
           minLines: 3,
           maxLines: 5,
+          maxLength: 500,
           style: GoogleFonts.inter(fontSize: 12, color: _ink),
           decoration: InputDecoration(
             hintText:
@@ -699,25 +942,26 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
             ),
           ),
           validator: (value) {
-            if (value == null || value.trim().length < 10) {
+            final purpose = value?.trim() ?? '';
+            if (purpose.length < 10) {
               return 'Keperluan minimal 10 karakter.';
             }
             return null;
           },
         ),
-        const SizedBox(height: 19),
+        const SizedBox(height: 5),
         Row(
           children: [
             Expanded(
               child: Text(
-                'No. WhatsApp Aktif (Notifikasi Status)',
+                'No. WhatsApp Akun (Notifikasi Status)',
                 style: _heading.copyWith(fontSize: 12),
               ),
             ),
-            const Icon(Icons.chat_rounded, size: 14, color: _primary),
+            const Icon(Icons.lock_rounded, size: 14, color: _primary),
             const SizedBox(width: 3),
             Text(
-              'Update Otomatis',
+              'Data Akun',
               style: GoogleFonts.inter(
                 fontSize: 8,
                 color: _primary,
@@ -729,6 +973,7 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
         const SizedBox(height: 8),
         TextFormField(
           controller: _phoneController,
+          readOnly: true,
           keyboardType: TextInputType.phone,
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
@@ -740,10 +985,13 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
               Icons.phone_iphone_rounded,
               color: _primary,
             ),
+            suffixIcon: const Icon(Icons.lock_outline_rounded, size: 16),
             hintText: '+62 8xx-xxxx-xxxx',
             hintStyle: GoogleFonts.inter(fontSize: 11),
+            helperText: 'Mengikuti nomor akun terdaftar',
+            helperStyle: GoogleFonts.inter(fontSize: 9, color: _muted),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: _surfaceLow,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 13,
               vertical: 14,
@@ -764,7 +1012,7 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
           validator: (value) {
             final phone = value?.trim() ?? '';
             if (phone.isEmpty || phone.length < 9) {
-              return 'Masukkan nomor WhatsApp yang valid.';
+              return 'Nomor WhatsApp akun belum tersedia.';
             }
             return null;
           },
@@ -802,7 +1050,7 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Verifikasi Cepat & Tanda Tangan Digital',
+                  'Verifikasi Pengurus RT',
                   style: GoogleFonts.inter(
                     color: _tertiary,
                     fontSize: 11,
@@ -811,12 +1059,9 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Proses verifikasi tanda tangan digital Pak RT '
-                  'biasanya memerlukan waktu 1x24 jam kerja. '
-                  'Surat resmi nantinya dapat diterbitkan dengan '
-                  'QR Code untuk validasi instansi tujuan. '
-                  'Informasi ini merupakan gambaran alur layanan, '
-                  'belum terhubung dengan proses penerbitan server.',
+                  'Pengajuan akan diperiksa oleh Ketua RT. Status dapat '
+                  'dipantau kapan saja di Riwayat Pengajuan. Penerbitan '
+                  'surat PDF dan QR Code belum tersedia pada tahap ini.',
                   style: GoogleFonts.inter(
                     color: _muted,
                     fontSize: 10,
@@ -877,7 +1122,7 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              'Memproses Pengajuan...',
+                              'Menyimpan Pengajuan...',
                               style: GoogleFonts.inter(
                                 color: Colors.white,
                                 fontSize: 12,
@@ -934,17 +1179,216 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
   }
 }
 
-class LetterHistoryPage extends StatelessWidget {
+class LetterHistoryPage extends StatefulWidget {
   const LetterHistoryPage({
     super.key,
-    required this.records,
+    required this.repository,
+    required this.viewerRole,
+    this.title = 'Riwayat Pengajuan E-Surat',
+    this.isStaffView = false,
   });
 
-  final List<_LetterRecord> records;
+  final ELetterRepository repository;
+  final String viewerRole;
+  final String title;
+  final bool isStaffView;
 
-  static const Color _green = Color(0xFF107C41);
-  static const Color _ink = Color(0xFF17251C);
-  static const Color _muted = Color(0xFF718078);
+  @override
+  State<LetterHistoryPage> createState() => _LetterHistoryPageState();
+}
+
+class _LetterHistoryPageState extends State<LetterHistoryPage> {
+  late final GetLetterHistory _getHistory;
+  late final UpdateLetterStatus _updateStatus;
+
+  List<LetterRequest> _letters = const [];
+  bool _loading = true;
+  String? _error;
+  String _filter = 'SEMUA';
+  String? _updatingId;
+
+  bool get _canManageStatus => widget.viewerRole == 'KETUA_RT';
+
+  List<LetterRequest> get _filteredLetters {
+    if (_filter == 'SEMUA') return _letters;
+
+    return _letters
+        .where((letter) => letter.status == _filter)
+        .toList(growable: false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _getHistory = GetLetterHistory(widget.repository);
+    _updateStatus = UpdateLetterStatus(widget.repository);
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final letters = await _getHistory();
+
+      if (!mounted) return;
+
+      setState(() {
+        _letters = letters;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.inter(fontSize: 12)),
+        backgroundColor: _green,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.inter(fontSize: 12)),
+        backgroundColor: _danger,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _openDetail(LetterRequest letter) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LetterDetailPage(
+          letter: letter,
+          viewerRole: widget.viewerRole,
+        ),
+      ),
+    );
+  }
+
+  List<String> _nextStatuses(String status) {
+    switch (status) {
+      case 'PENDING':
+        return const ['DIPROSES', 'SELESAI', 'DITOLAK'];
+      case 'DIPROSES':
+        return const ['SELESAI', 'DITOLAK'];
+      default:
+        return const [];
+    }
+  }
+
+  Future<void> _changeStatus(LetterRequest letter) async {
+    final options = _nextStatuses(letter.status);
+
+    if (options.isEmpty) return;
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD5DDD8),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Ubah Status Pengajuan',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${letter.jenisSurat} • ${letter.kodePengajuan}',
+                style: GoogleFonts.inter(fontSize: 10, color: _muted),
+              ),
+              const SizedBox(height: 14),
+              for (final status in options)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor:
+                        _statusColor(status).withValues(alpha: 0.12),
+                    child: Icon(
+                      _statusIcon(status),
+                      color: _statusColor(status),
+                      size: 19,
+                    ),
+                  ),
+                  title: Text(
+                    _statusLabel(status),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _statusDescription(status),
+                    style: GoogleFonts.inter(fontSize: 9, color: _muted),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, status),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (selected == null || !mounted) return;
+
+    setState(() => _updatingId = letter.id);
+
+    try {
+      await _updateStatus(letter.id, selected);
+
+      if (!mounted) return;
+
+      setState(() => _updatingId = null);
+      _showMessage(
+        'Status ${letter.kodePengajuan} diubah menjadi '
+        '${_statusLabel(selected)}.',
+      );
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() => _updatingId = null);
+      _showError(_errorMessage(error));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -954,128 +1398,352 @@ class LetterHistoryPage extends StatelessWidget {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         title: Text(
-          'Riwayat Pengajuan E-Surat',
+          widget.title,
           style: GoogleFonts.plusJakartaSans(
             color: _ink,
             fontSize: 15,
             fontWeight: FontWeight.w800,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Muat ulang',
+            onPressed: _load,
+            icon: const Icon(Icons.refresh_rounded, color: _muted),
+          ),
+        ],
       ),
-      body: records.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.description_outlined,
-                      size: 48,
-                      color: _green,
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Belum Ada Pengajuan',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: _ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Pengajuan surat yang kamu buat akan muncul di sini.',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                        color: _muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.4,
+                color: _green,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Memuat pengajuan surat...',
+              style: GoogleFonts.inter(fontSize: 10, color: _muted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 42,
+                color: Color(0xFFB54708),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Pengajuan belum dapat dimuat',
+                style: GoogleFonts.plusJakartaSans(
+                  color: _ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
                 ),
               ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: records.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final record = records[index];
+              const SizedBox(height: 6),
+              Text(
+                _error ?? 'Silakan coba lagi.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  color: _muted,
+                  fontSize: 10,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
-                return Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(15),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(15),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => LetterDetailPage(record: record),
-                        ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(15),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 43,
-                            height: 43,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE8FFF0),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.description_outlined,
-                              color: _green,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  record.category,
-                                  style: GoogleFonts.inter(
-                                    color: _ink,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  record.id,
-                                  style: GoogleFonts.inter(
-                                    color: _muted,
-                                    fontSize: 9,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  record.status,
-                                  style: GoogleFonts.inter(
-                                    color: _green,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: _muted,
-                          ),
-                        ],
+    final letters = _filteredLetters;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (widget.isStaffView)
+            Container(
+              padding: const EdgeInsets.all(13),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF8EF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFBDEFD2)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.groups_rounded, color: _green, size: 18),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      _canManageStatus
+                          ? 'Kamu dapat memeriksa dan mengubah status '
+                              'pengajuan surat warga.'
+                          : 'Kamu dapat memantau seluruh pengajuan surat '
+                              'warga. Perubahan status dilakukan Ketua RT.',
+                      style: GoogleFonts.inter(
+                        fontSize: 9,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700,
+                        color: _primary,
                       ),
                     ),
                   ),
-                );
-              },
+                ],
+              ),
             ),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              _filterChip('Semua', 'SEMUA', _letters.length),
+              for (final status in const [
+                'PENDING',
+                'DIPROSES',
+                'SELESAI',
+                'DITOLAK',
+              ])
+                _filterChip(
+                  _statusLabel(status),
+                  status,
+                  _letters.where((letter) => letter.status == status).length,
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (letters.isEmpty)
+            _emptyState()
+          else
+            for (final letter in letters) ...[
+              _buildLetterCard(letter),
+              const SizedBox(height: 10),
+            ],
+          if (letters.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Tarik ke bawah untuk memperbarui data.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(fontSize: 9, color: _muted),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, String value, int count) {
+    final selected = _filter == value;
+
+    return Material(
+      color: selected ? _green : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => setState(() => _filter = value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? _green : const Color(0xFFE1E7E3),
+            ),
+          ),
+          child: Text(
+            '$label ($count)',
+            style: GoogleFonts.inter(
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              color: selected ? Colors.white : _green,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    final text = _filter == 'SEMUA'
+        ? 'Pengajuan surat yang kamu buat akan muncul di sini.'
+        : 'Tidak ada pengajuan dengan status ${_statusLabel(_filter)}.';
+
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.description_outlined,
+            size: 48,
+            color: _green,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Belum Ada Pengajuan',
+            style: GoogleFonts.plusJakartaSans(
+              color: _ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              color: _muted,
+              fontSize: 11,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLetterCard(LetterRequest letter) {
+    final updating = _updatingId == letter.id;
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () => _openDetail(letter),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 43,
+                    height: 43,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8FFF0),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.description_outlined,
+                      color: _green,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          letter.jenisSurat,
+                          style: GoogleFonts.inter(
+                            color: _ink,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '${letter.kodePengajuan} • '
+                          '${_formatDate(letter.createdAt)}',
+                          style: GoogleFonts.inter(
+                            color: _muted,
+                            fontSize: 9,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        _statusChip(letter.status),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: _muted,
+                  ),
+                ],
+              ),
+              if (widget.isStaffView) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '${letter.namaPemohon ?? 'Warga'} • ${letter.alamatPemohon}',
+                  style: GoogleFonts.inter(
+                    color: _muted,
+                    fontSize: 9,
+                  ),
+                ),
+              ],
+              if (!letter.isFinal && _canManageStatus) ...[
+                const SizedBox(height: 11),
+                SizedBox(
+                  width: double.infinity,
+                  height: 34,
+                  child: OutlinedButton.icon(
+                    onPressed: updating ? null : () => _changeStatus(letter),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _green,
+                      side: const BorderSide(color: Color(0xFFBDEFD2)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: updating
+                        ? const SizedBox(
+                            width: 13,
+                            height: 13,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: _green,
+                            ),
+                          )
+                        : const Icon(Icons.edit_note_rounded, size: 16),
+                    label: Text(
+                      updating ? 'Menyimpan...' : 'Ubah Status',
+                      style: GoogleFonts.inter(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1083,21 +1751,15 @@ class LetterHistoryPage extends StatelessWidget {
 class LetterDetailPage extends StatelessWidget {
   const LetterDetailPage({
     super.key,
-    required this.record,
+    required this.letter,
+    required this.viewerRole,
   });
 
-  final _LetterRecord record;
-
-  static const Color _green = Color(0xFF107C41);
-  static const Color _ink = Color(0xFF17251C);
-  static const Color _muted = Color(0xFF718078);
+  final LetterRequest letter;
+  final String viewerRole;
 
   @override
   Widget build(BuildContext context) {
-    final date = '${record.date.day.toString().padLeft(2, '0')}/'
-        '${record.date.month.toString().padLeft(2, '0')}/'
-        '${record.date.year}';
-
     return Scaffold(
       backgroundColor: const Color(0xFFF4FBF6),
       appBar: AppBar(
@@ -1131,7 +1793,7 @@ class LetterDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  record.category,
+                  letter.jenisSurat,
                   style: GoogleFonts.plusJakartaSans(
                     color: _ink,
                     fontSize: 17,
@@ -1140,36 +1802,22 @@ class LetterDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  record.id,
+                  '${letter.kodePengajuan} • ID ${letter.id}',
                   style: GoogleFonts.inter(
                     color: _muted,
-                    fontSize: 10,
+                    fontSize: 9,
+                    height: 1.5,
                   ),
                 ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8FFF0),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    record.status,
-                    style: GoogleFonts.inter(
-                      color: _green,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 12),
+                _statusChip(letter.status),
                 const Divider(height: 28),
-                _detailRow('Nama Pemohon', record.applicant),
-                _detailRow('Tanggal Pengajuan', date),
-                _detailRow('WhatsApp', record.phone),
-                _detailRow('Keperluan', record.purpose),
+                _detailRow('Nama Pemohon', letter.namaPemohon ?? '-'),
+                _detailRow('Alamat', letter.alamatPemohon),
+                _detailRow(
+                    'Tanggal Pengajuan', _formatDateTime(letter.createdAt)),
+                _detailRow('WhatsApp', letter.noHpPemohon ?? '-'),
+                _detailRow('Keperluan', letter.keperluan),
               ],
             ),
           ),
@@ -1194,26 +1842,40 @@ class LetterDetailPage extends StatelessWidget {
                 const SizedBox(height: 18),
                 _timelineItem(
                   'Pengajuan Dibuat',
-                  'Data pengajuan berhasil dicatat secara lokal.',
+                  'Pengajuan tercatat pada ${_formatDateTime(letter.createdAt)}.',
                   true,
                   false,
                 ),
                 _timelineItem(
-                  'Verifikasi RT',
-                  'Menunggu pemeriksaan pengurus RT.',
-                  false,
+                  'Verifikasi Pengurus RT',
+                  _verificationDescription(letter.status),
+                  letter.status != 'PENDING',
                   false,
                 ),
-                _timelineItem(
-                  'Tanda Tangan Digital',
-                  'Menunggu proses verifikasi dan penerbitan.',
-                  false,
-                  true,
-                ),
-                const SizedBox(height: 10),
+                if (letter.status == 'DITOLAK')
+                  _timelineItem(
+                    'Pengajuan Ditolak',
+                    'Pengajuan tidak dapat dilanjutkan. Hubungi pengurus RT '
+                        'untuk informasi lebih lanjut.',
+                    true,
+                    true,
+                    color: _danger,
+                    icon: Icons.close_rounded,
+                  )
+                else
+                  _timelineItem(
+                    'Penyelesaian',
+                    letter.status == 'SELESAI'
+                        ? 'Pengajuan telah diselesaikan oleh pengurus RT.'
+                        : 'Menunggu penyelesaian pengajuan.',
+                    letter.status == 'SELESAI',
+                    true,
+                  ),
+                const SizedBox(height: 8),
                 Text(
-                  'Ini merupakan simulasi status. Belum ada proses '
-                  'verifikasi atau penerbitan surat melalui server.',
+                  'Status diperbarui oleh Ketua RT melalui server SapuLidi. '
+                  'Penerbitan surat PDF dan QR Code belum tersedia pada '
+                  'tahap ini.',
                   style: GoogleFonts.inter(
                     color: _muted,
                     fontSize: 10,
@@ -1226,6 +1888,19 @@ class LetterDetailPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _verificationDescription(String status) {
+    switch (status) {
+      case 'DIPROSES':
+        return 'Pengajuan sedang diproses oleh pengurus RT.';
+      case 'SELESAI':
+        return 'Pengajuan telah diverifikasi dan diselesaikan.';
+      case 'DITOLAK':
+        return 'Pengajuan ditolak oleh Ketua RT.';
+      default:
+        return 'Menunggu pemeriksaan pengurus RT.';
+    }
   }
 
   Widget _detailRow(String label, String value) {
@@ -1259,8 +1934,10 @@ class LetterDetailPage extends StatelessWidget {
     String title,
     String description,
     bool active,
-    bool last,
-  ) {
+    bool last, {
+    Color color = _green,
+    IconData icon = Icons.check_rounded,
+  }) {
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1273,11 +1950,11 @@ class LetterDetailPage extends StatelessWidget {
                   width: 20,
                   height: 20,
                   decoration: BoxDecoration(
-                    color: active ? _green : const Color(0xFFE8EEE9),
+                    color: active ? color : const Color(0xFFE8EEE9),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    active ? Icons.check_rounded : Icons.more_horiz_rounded,
+                    active ? icon : Icons.more_horiz_rounded,
                     color: active ? Colors.white : _muted,
                     size: 13,
                   ),
@@ -1326,34 +2003,61 @@ class LetterDetailPage extends StatelessWidget {
   }
 }
 
-class _LetterType {
-  const _LetterType({
-    required this.title,
-    required this.description,
-    required this.icon,
-  });
+Widget _statusChip(String status) {
+  final color = _statusColor(status);
 
-  final String title;
-  final String description;
-  final IconData icon;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      _statusLabel(status),
+      style: GoogleFonts.inter(
+        color: color,
+        fontSize: 9,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
 }
 
-class _LetterRecord {
-  const _LetterRecord({
-    required this.id,
-    required this.applicant,
-    required this.category,
-    required this.purpose,
-    required this.phone,
-    required this.date,
-    required this.status,
-  });
+Color _statusColor(String status) {
+  switch (status) {
+    case 'DIPROSES':
+      return _tertiary;
+    case 'SELESAI':
+      return _green;
+    case 'DITOLAK':
+      return _danger;
+    default:
+      return const Color(0xFFB54708);
+  }
+}
 
-  final String id;
-  final String applicant;
-  final String category;
-  final String purpose;
-  final String phone;
-  final DateTime date;
-  final String status;
+IconData _statusIcon(String status) {
+  switch (status) {
+    case 'DIPROSES':
+      return Icons.autorenew_rounded;
+    case 'SELESAI':
+      return Icons.check_circle_outline_rounded;
+    case 'DITOLAK':
+      return Icons.cancel_outlined;
+    default:
+      return Icons.hourglass_top_rounded;
+  }
+}
+
+String _statusDescription(String status) {
+  switch (status) {
+    case 'DIPROSES':
+      return 'Tandai pengajuan sedang ditangani pengurus.';
+    case 'SELESAI':
+      return 'Tandai pengajuan telah selesai diproses.';
+    case 'DITOLAK':
+      return 'Tandai pengajuan tidak dapat dilanjutkan.';
+    default:
+      return 'Kembalikan pengajuan ke antrean verifikasi.';
+  }
 }
