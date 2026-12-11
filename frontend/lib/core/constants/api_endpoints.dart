@@ -20,6 +20,9 @@ abstract final class ApiEndpoints {
   // Keuangan.
   static const String financeSummary = '/finance/summary';
 
+  // Buku tamu.
+  static const String guests = '/guests';
+
   // Health check.
   static const String health = '/health';
 }

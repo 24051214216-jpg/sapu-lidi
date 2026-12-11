@@ -7,7 +7,8 @@
  * 1. health check,
  * 2. login akun demo,
  * 3. profil warga,
- * 4. ringkasan keuangan.
+ * 4. ringkasan keuangan,
+ * 5. daftar buku tamu.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -104,6 +105,21 @@ async function run() {
         `${finance.body.data.tagihan?.length ?? 0} tagihan, ` +
         `${finance.body.data.pembayaran?.length ?? 0} pembayaran`
       : finance.body?.message,
+  );
+
+  const guests = await requestJson('/api/v1/guests', {
+    headers: authHeaders,
+  });
+  const guestList = guests.body?.data?.guests;
+
+  record(
+    'Daftar buku tamu',
+    guests.response.ok &&
+      guests.body?.success === true &&
+      Array.isArray(guestList),
+    Array.isArray(guestList)
+      ? `${guestList.length} laporan tamu`
+      : guests.body?.message,
   );
 }
 

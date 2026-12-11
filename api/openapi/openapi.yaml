@@ -187,6 +187,105 @@ paths:
                   message: { type: string }
                   data: { $ref: '#/components/schemas/FinanceSummary' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /guests:
+    get:
+      tags: [Buku Tamu]
+      summary: Daftar laporan tamu
+      description: >
+        Warga hanya menerima laporan tamu miliknya. Peran `KETUA_RT`,
+        `KOORDINATOR`, dan `PETUGAS_KEAMANAN` menerima seluruh laporan
+        lingkungan. NIK selalu dikembalikan dalam bentuk tersamarkan.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [MENGINAP, SELESAI] }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Daftar laporan tamu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      guests:
+                        type: array
+                        items: { $ref: '#/components/schemas/Guest' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Buku Tamu]
+      summary: Mencatat laporan tamu baru (khusus warga)
+      description: >
+        Hanya peran `WARGA` yang dapat mencatat tamu, dan laporan otomatis
+        dimiliki oleh akun yang sedang login. Status awal selalu `MENGINAP`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateGuestRequest' }
+      responses:
+        '201':
+          description: Laporan tamu tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      guest: { $ref: '#/components/schemas/Guest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /guests/{id}/checkout:
+    patch:
+      tags: [Buku Tamu]
+      summary: Menandai kunjungan tamu selesai
+      description: >
+        Pemilik laporan atau petugas berwenang dapat mengubah status menjadi
+        `SELESAI`. Kunjungan yang sudah selesai ditolak dengan kode 409.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Status kunjungan diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      guest: { $ref: '#/components/schemas/Guest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -257,6 +356,48 @@ components:
         status: { type: string, enum: [PENDING, DITERIMA, DITOLAK] }
         statusLabel: { type: string }
         createdAt: { type: string, format: date-time }
+    Guest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        namaTamu: { type: string }
+        nikTamuMasked:
+          type: string
+          example: '3174********0001'
+        hubungan: { type: string }
+        tglMulai: { type: string, format: date }
+        tglSelesai: { type: string, format: date }
+        status: { type: string, enum: [MENGINAP, SELESAI] }
+        statusLabel: { type: string, example: Menginap }
+        isActive: { type: boolean }
+        durasi: { type: integer, minimum: 1 }
+        namaPelapor: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CreateGuestRequest:
+      type: object
+      required: [namaTamu, nikTamu, hubungan, tglMulai, tglSelesai]
+      properties:
+        namaTamu: { type: string, minLength: 3, maxLength: 100 }
+        nikTamu:
+          type: string
+          pattern: '^\d{16}$'
+          description: NIK 16 digit; hanya dikembalikan dalam bentuk tersamarkan.
+        hubungan:
+          type: string
+          enum:
+            - Keluarga / Kerabat Kandung
+            - Teman / Rekan Kerja
+            - Pekerja / Tukang Bangunan
+            - Tamu Bisnis / Kedinasan
+            - Lainnya
+        tglMulai: { type: string, format: date }
+        tglSelesai:
+          type: string
+          format: date
+          description: Harus setelah `tglMulai`.
     SuccessEnvelope:
       type: object
       properties:
@@ -286,6 +427,11 @@ components:
           schema: { $ref: '#/components/schemas/ErrorEnvelope' }
     Conflict:
       description: Data sudah digunakan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: Data tidak ditemukan
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorEnvelope' }

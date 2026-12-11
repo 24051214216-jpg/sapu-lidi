@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { corsMiddleware } from './config/cors.config.js';
 import authRoutes from './routes/v1/auth.routes.js';
 import financeRoutes from './routes/v1/finance.routes.js';
+import guestRoutes from './routes/v1/guests.routes.js';
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/finance', financeRoutes);
+app.use('/api/v1/guests', guestRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({

@@ -1,14 +1,28 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../../../../core/network/dio_client.dart';
+import '../../data/datasources/guest_remote_datasource.dart';
+import '../../data/repositories/guest_book_repository_impl.dart';
+import '../../domain/entities/guest_report.dart';
+import '../../domain/repositories/guest_book_repository.dart';
+import '../../domain/usecases/checkout_guest.dart';
+import '../../domain/usecases/get_guest_history.dart';
+import '../../domain/usecases/submit_guest_report.dart';
 
 class GuestBookPage extends StatefulWidget {
   const GuestBookPage({
     super.key,
     required this.user,
+    this.repository,
   });
 
   final Map<String, dynamic> user;
+
+  /// Dapat diisi saat pengujian agar halaman tidak memanggil jaringan.
+  final GuestBookRepository? repository;
 
   @override
   State<GuestBookPage> createState() => _GuestBookPageState();
@@ -26,8 +40,11 @@ class _GuestBookPageState extends State<GuestBookPage> {
   final _formKey = GlobalKey<FormState>();
   final _namaController = TextEditingController();
   final _nikController = TextEditingController();
-  final _waController = TextEditingController();
-  final _platController = TextEditingController();
+
+  late final GuestBookRepository _repository;
+  late final GetGuestHistory _getGuestHistory;
+  late final SubmitGuestReport _submitGuestReport;
+  late final CheckoutGuest _checkoutGuest;
 
   String _hubungan = 'Keluarga / Kerabat Kandung';
   DateTime _tanggalMulai = DateTime.now();
@@ -36,28 +53,55 @@ class _GuestBookPageState extends State<GuestBookPage> {
   );
 
   bool _setuju = true;
-  bool _showForm = true;
+  late bool _showForm;
   bool _showSecurityNotice = true;
   bool _hasSubmitted = false;
 
-  final List<Map<String, String>> _activeGuests = [
-    {
-      'nama': 'Dimas Kurniawan',
-      'hubungan': 'Kerabat Kandung',
-      'tuanRumah': 'Bambang Wijaya (B3/12)',
-      'plat': 'B 4821 KDF',
-      'periode': '17 Nov – 20 Nov 2024',
-      'status': 'AKTIF MENGINAP (HARI KE-2)',
-    },
-    {
-      'nama': 'Rizky Ramadhan',
-      'hubungan': 'Teman / Kolega',
-      'tuanRumah': 'Hendro Sukarno (A2/05)',
-      'plat': 'D 1902 ABX',
-      'periode': '18 Nov – 19 Nov 2024',
-      'status': 'AKTIF MENGINAP (HARI KE-1)',
-    },
-  ];
+  List<GuestReport> _guests = const [];
+  bool _isLoadingGuests = true;
+  bool _isSubmitting = false;
+  String? _guestError;
+  String? _checkingOutId;
+  String _filter = 'SEMUA';
+
+  String get _role {
+    return widget.user['role']?.toString() ?? 'WARGA';
+  }
+
+  /// Hanya warga yang mencatat tamu untuk rumahnya sendiri.
+  bool get _canReport => !_canViewAll;
+
+  /// Pengurus dan petugas keamanan melihat seluruh laporan lingkungan.
+  bool get _canViewAll {
+    return const ['KETUA_RT', 'KOORDINATOR', 'PETUGAS_KEAMANAN']
+        .contains(_role);
+  }
+
+  List<GuestReport> get _filteredGuests {
+    if (_filter == 'MENGINAP') {
+      return _guests.where((guest) => guest.isActive).toList(growable: false);
+    }
+
+    if (_filter == 'SELESAI') {
+      return _guests.where((guest) => guest.isSelesai).toList(growable: false);
+    }
+
+    return _guests;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _showForm = _canReport;
+    _repository = widget.repository ??
+        GuestBookRepositoryImpl(
+          GuestRemoteDataSource(DioClient.create()),
+        );
+    _getGuestHistory = GetGuestHistory(_repository);
+    _submitGuestReport = SubmitGuestReport(_repository);
+    _checkoutGuest = CheckoutGuest(_repository);
+    _loadGuests();
+  }
 
   String get _namaWarga {
     final value = widget.user['nama']?.toString().trim();
@@ -106,15 +150,202 @@ class _GuestBookPageState extends State<GuestBookPage> {
   }
 
   String _formatDateRange() {
-    return '${_formatDate(_tanggalMulai)} – ${_formatDate(_tanggalSelesai)}';
+    return '${_formatDate(_tanggalMulai)} â€“ ${_formatDate(_tanggalSelesai)}';
+  }
+
+  Future<void> _loadGuests() async {
+    setState(() {
+      _isLoadingGuests = true;
+      _guestError = null;
+    });
+
+    try {
+      final guests = await _getGuestHistory();
+
+      if (!mounted) return;
+
+      setState(() {
+        _guests = guests;
+        _isLoadingGuests = false;
+      });
+    } on DioException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingGuests = false;
+        _guestError = _messageFromDioError(error);
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingGuests = false;
+        _guestError = 'Daftar tamu belum dapat dimuat. '
+            'Periksa koneksi lalu coba lagi.';
+      });
+    }
+  }
+
+  String _messageFromDioError(DioException error) {
+    final statusCode = error.response?.statusCode;
+    final serverMessage = error.response?.data is Map
+        ? error.response?.data['message']?.toString()
+        : null;
+
+    if (statusCode == 401) {
+      return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+    }
+
+    if (serverMessage != null && serverMessage.isNotEmpty) {
+      return serverMessage;
+    }
+
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError) {
+      return 'Tidak dapat terhubung ke server SapuLidi. '
+          'Pastikan backend berjalan lalu coba lagi.';
+    }
+
+    return 'Daftar tamu belum dapat dimuat. Silakan coba lagi.';
+  }
+
+  Future<void> _submitToServer() async {
+    setState(() => _isSubmitting = true);
+
+    try {
+      await _submitGuestReport(
+        namaTamu: _namaController.text.trim(),
+        nikTamu: _nikController.text.trim(),
+        hubungan: _hubungan,
+        tglMulai: _tanggalMulai,
+        tglSelesai: _tanggalSelesai,
+      );
+
+      if (!mounted) return;
+
+      _namaController.clear();
+      _nikController.clear();
+
+      setState(() {
+        _isSubmitting = false;
+        _hasSubmitted = true;
+        _showForm = false;
+        _setuju = true;
+        _tanggalMulai = DateTime.now();
+        _tanggalSelesai = DateTime.now().add(const Duration(days: 3));
+        _showSecurityNotice = true;
+      });
+
+      await _loadGuests();
+
+      if (!mounted) return;
+
+      _showMessage('Laporan tamu berhasil disimpan.');
+    } on DioException catch (error) {
+      if (!mounted) return;
+
+      setState(() => _isSubmitting = false);
+      _showError(_messageFromDioError(error));
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => _isSubmitting = false);
+      _showError('Laporan tamu belum dapat disimpan. Silakan coba lagi.');
+    }
+  }
+
+  Future<void> _confirmCheckout(GuestReport guest) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: Text(
+          'Tandai Kunjungan Selesai?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Text(
+          'Kunjungan ${guest.namaTamu} akan dicatat selesai. '
+          'Riwayat tetap tersimpan di buku tamu.',
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            height: 1.6,
+            color: _muted,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _green),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Ya, Selesai'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _checkingOutId = guest.id);
+
+    try {
+      await _checkoutGuest(guest.id);
+
+      if (!mounted) return;
+
+      setState(() => _checkingOutId = null);
+      await _loadGuests();
+
+      if (!mounted) return;
+
+      _showMessage('Kunjungan ${guest.namaTamu} ditandai selesai.');
+    } on DioException catch (error) {
+      if (!mounted) return;
+
+      setState(() => _checkingOutId = null);
+      _showError(_messageFromDioError(error));
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => _checkingOutId = null);
+      _showError('Status kunjungan belum dapat diperbarui.');
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: _green,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFFB42318),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   @override
   void dispose() {
     _namaController.dispose();
     _nikController.dispose();
-    _waController.dispose();
-    _platController.dispose();
     super.dispose();
   }
 
@@ -184,9 +415,9 @@ class _GuestBookPageState extends State<GuestBookPage> {
           ],
         ),
         content: Text(
-          '• Tamu yang berkunjung lebih dari 1x24 jam wajib dilaporkan oleh tuan rumah kepada Pengurus RT.\n\n'
-          '• Kendaraan tamu yang diparkir di tepi jalan umum perumahan harus mencantumkan nomor plat aktif.\n\n'
-          '• Data identitas yang dicatat digunakan sebagai simulasi pendataan keamanan lingkungan pada tahap ini.',
+          'â€¢ Tamu yang berkunjung lebih dari 1x24 jam wajib dilaporkan oleh tuan rumah kepada Pengurus RT.\n\n'
+          'â€¢ Kendaraan tamu yang diparkir di tepi jalan umum perumahan harus mencantumkan nomor plat aktif.\n\n'
+          'â€¢ Data identitas tamu disimpan di database SapuLidi dan hanya dapat diakses warga pemilik laporan serta petugas berwenang.',
           style: GoogleFonts.inter(
             fontSize: 12,
             height: 1.7,
@@ -219,57 +450,18 @@ class _GuestBookPageState extends State<GuestBookPage> {
     );
   }
 
-  void _openIdentityInfo() {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          'Foto KTP / Identitas',
-          style: GoogleFonts.plusJakartaSans(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        content: Text(
-          'Pemilihan dan pengunggahan foto identitas belum diaktifkan. '
-          'Fitur ini akan dihubungkan pada tahap integrasi berikutnya.',
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            height: 1.6,
-            color: _muted,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Mengerti'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _submitForm() {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
 
     if (!_setuju) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kamu harus menyetujui pernyataan tanggung jawab.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showError('Kamu harus menyetujui pernyataan tanggung jawab.');
       return;
     }
 
     if (!_tanggalSelesai.isAfter(_tanggalMulai)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tanggal selesai harus setelah tanggal mulai.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showError('Tanggal selesai harus setelah tanggal mulai.');
       return;
     }
 
@@ -348,17 +540,15 @@ class _GuestBookPageState extends State<GuestBookPage> {
                   child: Column(
                     children: [
                       _summaryRow('NAMA TAMU', _namaController.text.trim()),
-                      _summaryRow('NIK KTP', _nikController.text.trim()),
+                      _summaryRow(
+                        'NIK KTP',
+                        '${_nikController.text.trim().substring(0, 4)}'
+                            '********'
+                            '${_nikController.text.trim().substring(12)}',
+                      ),
                       _summaryRow('HUBUNGAN', _hubungan),
                       _summaryRow('DURASI', '$_durasi Hari Menginap'),
-                      _summaryRow('PERIODE', _formatDateRange()),
-                      _summaryRow(
-                        'PLAT NOMOR',
-                        _platController.text.trim().isEmpty
-                            ? '-'
-                            : _platController.text.trim().toUpperCase(),
-                        isLast: true,
-                      ),
+                      _summaryRow('PERIODE', _formatDateRange(), isLast: true),
                     ],
                   ),
                 ),
@@ -380,7 +570,8 @@ class _GuestBookPageState extends State<GuestBookPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Ini merupakan simulasi pencatatan lokal. Belum ada pengiriman ke Pos Keamanan atau RT.',
+                          'Laporan akan disimpan ke database SapuLidi dan '
+                          'dapat dilihat warga pemilik serta petugas berwenang.',
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             height: 1.5,
@@ -405,11 +596,11 @@ class _GuestBookPageState extends State<GuestBookPage> {
                     ),
                     onPressed: () {
                       Navigator.pop(sheetContext);
-                      _completeLocalSubmission();
+                      _submitToServer();
                     },
                     icon: const Icon(Icons.check_circle_outline_rounded),
                     label: Text(
-                      'Konfirmasi & Catat Laporan',
+                      'Konfirmasi & Simpan Laporan',
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -475,38 +666,6 @@ class _GuestBookPageState extends State<GuestBookPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  void _completeLocalSubmission() {
-    final ticket =
-        'TAMU-RT05-${DateTime.now().millisecondsSinceEpoch % 9000 + 1000}';
-
-    setState(() {
-      _activeGuests.insert(0, {
-        'nama': _namaController.text.trim(),
-        'hubungan': _hubungan,
-        'tuanRumah': '$_namaWarga (${_alamatWarga})',
-        'plat': _platController.text.trim().isEmpty
-            ? '-'
-            : _platController.text.trim().toUpperCase(),
-        'periode': _formatDateRange(),
-        'status': 'SIMULASI LAPORAN BARU',
-      });
-
-      _hasSubmitted = true;
-      _showForm = false;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Laporan simulasi berhasil dicatat. Tiket #$ticket',
-        ),
-        backgroundColor: _green,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 4),
       ),
     );
   }
@@ -633,7 +792,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
               ),
               const SizedBox(width: 9),
               Text(
-                '• Pos Siaga',
+                'â€¢ Pos Siaga',
                 style: GoogleFonts.inter(
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
@@ -673,6 +832,35 @@ class _GuestBookPageState extends State<GuestBookPage> {
   }
 
   Widget _buildTabs() {
+    if (!_canReport) {
+      return Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: _mint,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.groups_rounded, color: _green, size: 19),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                'Kamu melihat seluruh laporan tamu lingkungan '
+                'sebagai petugas berwenang.',
+                style: GoogleFonts.inter(
+                  fontSize: 9,
+                  height: 1.5,
+                  fontWeight: FontWeight.w700,
+                  color: _greenDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -692,10 +880,10 @@ class _GuestBookPageState extends State<GuestBookPage> {
           ),
           Expanded(
             child: _tabButton(
-              label: 'Daftar Tamu Aktif',
+              label: 'Daftar & Riwayat',
               icon: Icons.groups_rounded,
               selected: !_showForm,
-              count: _activeGuests.length,
+              count: _guests.length,
               onTap: () => setState(() => _showForm = false),
             ),
           ),
@@ -808,7 +996,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$_namaWarga • $_alamatWarga',
+                  '$_namaWarga â€¢ $_alamatWarga',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
@@ -1000,7 +1188,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
       children: [
         _fieldLabel('Hubungan / Kategori Tamu', required: true),
         DropdownButtonFormField<String>(
-          value: _hubungan,
+          initialValue: _hubungan,
           isExpanded: true,
           icon: const Icon(
             Icons.arrow_drop_down_rounded,
@@ -1187,83 +1375,6 @@ class _GuestBookPageState extends State<GuestBookPage> {
     );
   }
 
-  Widget _buildIdentityUpload() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _fieldLabel('Foto KTP / Identitas Tamu'),
-            ),
-            const Icon(Icons.lock_outline_rounded, size: 12, color: _green),
-            const SizedBox(width: 3),
-            Text(
-              'Privasi Data',
-              style: GoogleFonts.inter(
-                fontSize: 8,
-                fontWeight: FontWeight.w700,
-                color: _green,
-              ),
-            ),
-          ],
-        ),
-        InkWell(
-          onTap: _openIdentityInfo,
-          borderRadius: BorderRadius.circular(15),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0FBF4),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(
-                color: _border,
-                style: BorderStyle.solid,
-              ),
-            ),
-            child: Row(
-              children: [
-                _iconBox(Icons.description_outlined),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Belum ada foto identitas',
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: _text,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Fitur unggah akan tersedia pada tahap berikutnya',
-                        style: GoogleFonts.inter(
-                          fontSize: 8,
-                          color: _muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  'Pilih',
-                  style: GoogleFonts.inter(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    color: _green,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildResponsibilityCheckbox() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1380,37 +1491,12 @@ class _GuestBookPageState extends State<GuestBookPage> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _buildTextField(
-                        label: 'No. WhatsApp',
-                        controller: _waController,
-                        hint: '08xxxxxxxxxx',
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(15),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 _buildRelationshipField(),
                 const SizedBox(height: 16),
                 _buildStayPeriod(),
-                const SizedBox(height: 16),
-                _buildIdentityUpload(),
-                const SizedBox(height: 15),
-                _buildTextField(
-                  label: 'Plat Nomor Kendaraan Tamu (Opsional)',
-                  controller: _platController,
-                  hint: 'Contoh: B 1234 XYZ',
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(12),
-                    UpperCaseTextFormatter(),
-                  ],
-                ),
                 const SizedBox(height: 15),
                 _buildResponsibilityCheckbox(),
               ],
@@ -1433,7 +1519,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    'Data pelaporan akan ditampilkan sebagai simulasi pencatatan pada perangkat ini.',
+                    'Laporan disimpan ke database SapuLidi. NIK tamu hanya ditampilkan dalam bentuk tersamarkan.',
                     style: GoogleFonts.inter(
                       fontSize: 9,
                       height: 1.5,
@@ -1451,9 +1537,40 @@ class _GuestBookPageState extends State<GuestBookPage> {
   }
 
   Widget _buildActiveGuests() {
-    if (_activeGuests.isEmpty) {
+    if (_isLoadingGuests) {
       return Container(
-        padding: const EdgeInsets.all(25),
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _border),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.4, color: _green),
+            ),
+            const SizedBox(height: 11),
+            Text(
+              'Memuat daftar tamu...',
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: _muted,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_guestError != null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -1462,17 +1579,46 @@ class _GuestBookPageState extends State<GuestBookPage> {
         child: Column(
           children: [
             const Icon(
-              Icons.groups_outlined,
-              size: 38,
-              color: _muted,
+              Icons.cloud_off_rounded,
+              color: Color(0xFFB54708),
+              size: 34,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
             Text(
-              'Belum ada data tamu aktif',
-              style: GoogleFonts.inter(
+              'Daftar tamu belum dapat dimuat',
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 color: _text,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              _guestError ?? 'Silakan coba lagi.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 9,
+                height: 1.5,
+                color: _muted,
+              ),
+            ),
+            const SizedBox(height: 11),
+            OutlinedButton.icon(
+              onPressed: _loadGuests,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _green,
+                side: const BorderSide(color: _green),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              label: Text(
+                'Coba lagi',
+                style: GoogleFonts.inter(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
@@ -1480,136 +1626,307 @@ class _GuestBookPageState extends State<GuestBookPage> {
       );
     }
 
+    final guests = _filteredGuests;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final guest in _activeGuests) ...[
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(21),
-              border: Border.all(color: _border),
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  _filterChip('Semua', 'SEMUA', _guests.length),
+                  _filterChip(
+                    'Menginap',
+                    'MENGINAP',
+                    _guests.where((guest) => guest.isActive).length,
+                  ),
+                  _filterChip(
+                    'Selesai',
+                    'SELESAI',
+                    _guests.where((guest) => guest.isSelesai).length,
+                  ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+            IconButton(
+              tooltip: 'Muat ulang daftar tamu',
+              onPressed: _loadGuests,
+              icon: const Icon(Icons.refresh_rounded, size: 19, color: _green),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (guests.isEmpty)
+          _emptyGuestState()
+        else
+          for (final guest in guests) _buildGuestCard(guest),
+      ],
+    );
+  }
+
+  Widget _filterChip(String label, String value, int count) {
+    final selected = _filter == value;
+
+    return Material(
+      color: selected ? _green : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => setState(() => _filter = value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: selected ? _green : _border),
+          ),
+          child: Text(
+            '$label ($count)',
+            style: GoogleFonts.inter(
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              color: selected ? Colors.white : _green,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyGuestState() {
+    final String title;
+    final String description;
+
+    switch (_filter) {
+      case 'MENGINAP':
+        title = 'Tidak ada tamu yang sedang menginap';
+        description = 'Laporan tamu baru akan langsung tampil di sini.';
+        break;
+      case 'SELESAI':
+        title = 'Belum ada riwayat kunjungan selesai';
+        description =
+            'Kunjungan yang ditandai selesai akan tersimpan sebagai riwayat.';
+        break;
+      default:
+        title = 'Belum ada laporan tamu';
+        description = _canReport
+            ? 'Isi form di tab Form Lapor Tamu untuk mencatat tamu pertama.'
+            : 'Laporan tamu warga akan tampil di sini.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(25),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.groups_outlined, size: 38, color: _muted),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: _text,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 9,
+              height: 1.5,
+              color: _muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGuestCard(GuestReport guest) {
+    final active = guest.isActive;
+    final chipColor =
+        active ? const Color(0xFFEAF8EF) : const Color(0xFFF1F2F5);
+    final chipBorder = active ? _border : const Color(0xFFE1E4EA);
+    final chipText = active ? _green : const Color(0xFF5B6472);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: guest['status'] == 'SIMULASI LAPORAN BARU'
-                                  ? const Color(0xFFFFF4DF)
-                                  : const Color(0xFFEAF8EF),
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
-                                color:
-                                    guest['status'] == 'SIMULASI LAPORAN BARU'
-                                        ? const Color(0xFFF0D9A9)
-                                        : _border,
-                              ),
-                            ),
-                            child: Text(
-                              guest['status'] ?? 'AKTIF',
-                              style: GoogleFonts.inter(
-                                fontSize: 8,
-                                fontWeight: FontWeight.w900,
-                                color:
-                                    guest['status'] == 'SIMULASI LAPORAN BARU'
-                                        ? const Color(0xFF96610D)
-                                        : _green,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 9),
-                          Text(
-                            guest['nama'] ?? '-',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              color: _text,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${guest['hubungan']} • ${guest['tuanRumah']}',
-                            style: GoogleFonts.inter(
-                              fontSize: 9,
-                              color: _muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 7,
+                        horizontal: 8,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F3F2),
-                        borderRadius: BorderRadius.circular(10),
+                        color: chipColor,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: chipBorder),
                       ),
                       child: Text(
-                        guest['plat'] ?? '-',
+                        guest.statusLabel.toUpperCase(),
                         style: GoogleFonts.inter(
-                          fontSize: 9,
+                          fontSize: 8,
                           fontWeight: FontWeight.w900,
-                          color: _text,
+                          color: chipText,
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      guest.namaTamu,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: _text,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${guest.hubungan} â€¢ '
+                      '${guest.namaPelapor ?? 'Warga'}',
+                      style: GoogleFonts.inter(
+                        fontSize: 9,
+                        color: _muted,
                       ),
                     ),
                   ],
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 11),
-                  child: Divider(height: 1, color: Color(0xFFEDF0EE)),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 7,
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        guest['periode'] ?? '-',
-                        style: GoogleFonts.inter(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: _muted,
-                        ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F3F2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  guest.nikTamuMasked,
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    color: _text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 11),
+            child: Divider(height: 1, color: Color(0xFFEDF0EE)),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  guest.periode,
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                    color: _muted,
+                  ),
+                ),
+              ),
+              const Icon(Icons.verified_rounded, size: 13, color: _green),
+              const SizedBox(width: 4),
+              Text(
+                'Tersimpan di database',
+                style: GoogleFonts.inter(
+                  fontSize: 8,
+                  fontWeight: FontWeight.w800,
+                  color: _green,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Tuan rumah: ${guest.alamatPelapor}',
+                  style: GoogleFonts.inter(
+                    fontSize: 8,
+                    color: _muted,
+                  ),
+                ),
+              ),
+              if (active)
+                SizedBox(
+                  height: 32,
+                  child: OutlinedButton.icon(
+                    onPressed: _checkingOutId == null
+                        ? () => _confirmCheckout(guest)
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _green,
+                      side: const BorderSide(color: _border),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    const Icon(
-                      Icons.verified_rounded,
-                      size: 13,
-                      color: _green,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      guest['status'] == 'SIMULASI LAPORAN BARU'
-                          ? 'Simulasi lokal'
-                          : 'Data contoh',
+                    icon: _checkingOutId == guest.id
+                        ? const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: _green,
+                            ),
+                          )
+                        : const Icon(Icons.task_alt_rounded, size: 14),
+                    label: Text(
+                      _checkingOutId == guest.id
+                          ? 'Menyimpan...'
+                          : 'Tandai Selesai',
                       style: GoogleFonts.inter(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
-                        color: _green,
                       ),
                     ),
-                  ],
+                  ),
+                )
+              else
+                Text(
+                  'Kunjungan selesai',
+                  style: GoogleFonts.inter(
+                    fontSize: 8,
+                    fontWeight: FontWeight.w700,
+                    color: _muted,
+                  ),
                 ),
-              ],
-            ),
+            ],
           ),
-          const SizedBox(height: 11),
         ],
-      ],
+      ),
     );
   }
 
@@ -1637,7 +1954,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
           width: double.infinity,
           height: 48,
           child: FilledButton.icon(
-            onPressed: _submitForm,
+            onPressed: _isSubmitting ? null : _submitForm,
             style: FilledButton.styleFrom(
               backgroundColor: _green,
               shape: RoundedRectangleBorder(
@@ -1645,9 +1962,18 @@ class _GuestBookPageState extends State<GuestBookPage> {
               ),
               elevation: 2,
             ),
-            icon: const Icon(Icons.send_rounded, size: 17),
+            icon: _isSubmitting
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.send_rounded, size: 17),
             label: Text(
-              'Kirim Laporan ke Pos Keamanan & RT',
+              _isSubmitting ? 'Menyimpan laporan...' : 'Simpan Laporan Tamu',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: FontWeight.w900,
@@ -1697,19 +2023,6 @@ class _GuestBookPageState extends State<GuestBookPage> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class UpperCaseTextFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    return newValue.copyWith(
-      text: newValue.text.toUpperCase(),
-      selection: newValue.selection,
     );
   }
 }

@@ -48,11 +48,56 @@ Contoh response (diringkas):
 }
 ```
 
+## Buku Tamu
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/guests` | - (query `status`, `limit` opsional) | Bearer | Warga: tamu miliknya. `KETUA_RT`/`KOORDINATOR`/`PETUGAS_KEAMANAN`: seluruh laporan. NIK selalu tersamarkan |
+| POST | `/guests` | `namaTamu`, `nikTamu`, `hubungan`, `tglMulai`, `tglSelesai` | Bearer (WARGA) | Menyimpan laporan tamu baru, status awal `MENGINAP` |
+| PATCH | `/guests/{id}/checkout` | - | Bearer | Pemilik atau petugas berwenang menandai kunjungan `SELESAI` |
+
+Aturan validasi:
+
+- `namaTamu` 3–100 karakter.
+- `nikTamu` tepat 16 digit dan hanya disimpan di server; respons memakai
+  `nikTamuMasked`.
+- `hubungan` harus salah satu pilihan form (Keluarga, Teman, Pekerja,
+  Tamu Bisnis, Lainnya).
+- `tglSelesai` harus setelah `tglMulai`.
+- Hanya peran `WARGA` yang boleh mencatat tamu. Kunjungan yang sudah `SELESAI`
+  tidak dapat di-checkout ulang (409).
+
+Contoh response (diringkas):
+
+```json
+{
+  "success": true,
+  "message": "Daftar tamu berhasil diambil.",
+  "data": {
+    "guests": [
+      {
+        "id": "1885cb22-bf92-47ac-9124-aa137075ccc2",
+        "namaTamu": "Siti Rahmawati",
+        "nikTamuMasked": "3174********0001",
+        "hubungan": "Keluarga / Kerabat Kandung",
+        "tglMulai": "2026-12-10",
+        "tglSelesai": "2026-12-13",
+        "status": "MENGINAP",
+        "statusLabel": "Menginap",
+        "isActive": true,
+        "durasi": 3
+      }
+    ],
+    "total": 1
+  }
+}
+```
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (surat, tamu, inventaris, absensi, agenda, berita, SOS,
+Endpoint modul lain (surat, inventaris, absensi, agenda, berita, SOS,
 notifikasi, admin) **belum tersedia**.

@@ -19,11 +19,12 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Autentikasi (registrasi, OTP email, login, reset password, profil) | Berjalan end-to-end |
 | Dashboard profil warga (`GET /auth/me`) | Berjalan |
 | Keuangan read-only (kas RT, tagihan, riwayat pembayaran) | Berjalan end-to-end |
+| Buku tamu (lapor, daftar/riwayat, tandai selesai) | Berjalan end-to-end |
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
 | Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
-| E-surat, buku tamu, inventaris, absensi, SOS, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
-| Test otomatis | Auth + finance (Flutter dan Node.js) |
+| E-surat, inventaris, absensi, SOS, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
+| Test otomatis | Auth + finance + buku tamu (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
 Langkah demonstrasi aplikasi ada di `docs/04-deliver/demo-runbook.md`.

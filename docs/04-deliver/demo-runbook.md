@@ -12,9 +12,10 @@ bukan rencana.
 | Profil warga dari database | `GET /auth/me`, nama/blok/rumah tampil di dashboard | Berjalan |
 | Sesi tersimpan | Tutup lalu buka aplikasi, langsung masuk dashboard | Berjalan |
 | Kas RT dan iuran | `GET /finance/summary`, kartu saldo, tagihan, riwayat | Berjalan |
+| Buku tamu | Form, `GET/POST /guests`, `PATCH /guests/{id}/checkout` | Berjalan |
 | Logout | Kembali ke onboarding dan sesi lokal dihapus | Berjalan |
 
-Modul e-surat, buku tamu, inventaris, absensi, SOS, berita, dan aspirasi masih
+Modul e-surat, inventaris, absensi, SOS, berita, dan aspirasi masih
 menampilkan data simulasi lokal. Jangan mengklaim modul tersebut sudah
 terhubung ke database.
 
@@ -84,12 +85,17 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    - tagihan aktif beserta statusnya,
    - riwayat pembayaran.
    Tarik layar ke bawah untuk memuat ulang data.
-5. **Registrasi (opsional, jika email siap)** — tunjukkan form registrasi dan
+5. **Buku Tamu** — buka menu Buku Tamu. Isi form (nama tamu, NIK 16 digit,
+   hubungan, tanggal menginap), setujui pernyataan, lalu konfirmasi. Tunjukkan
+   bahwa laporan langsung muncul di tab "Daftar & Riwayat" dan tombol
+   "Tandai Selesai" memindahkan tamu ke riwayat. NIK tampil tersamarkan.
+   Refresh halaman untuk membuktikan data berasal dari PostgreSQL.
+6. **Registrasi (opsional, jika email siap)** — tunjukkan form registrasi dan
    jelaskan alur OTP ke email. Jangan mendaftar dengan email yang tidak bisa
    diakses saat demo.
-6. **Sesi** — tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
+7. **Sesi** — tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
    langsung membuka dashboard tanpa login ulang.
-7. **Logout** — tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
+8. **Logout** — tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
    onboarding.
 
 ## Jika ada masalah saat demo
@@ -99,6 +105,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 | Dashboard kosong / "Belum tersedia" | Backend mati atau token kedaluwarsa | Cek `/api/health`, login ulang |
 | Login gagal | Salah password atau akun belum aktif | Pakai akun demo; cek `status` dan `emailVerifiedAt` di database |
 | Data keuangan kosong | Seed belum dijalankan | Jalankan `seed-demo-data.sql` |
+| Buku tamu kosong | Belum ada laporan milik akun demo | Buat satu laporan tamu lewat form, lalu refresh |
 | Error CORS di console browser | Origin tidak terdaftar | Tambahkan `http://localhost:5000` ke `CORS_ORIGIN`, restart backend |
 | `flutter run` gagal build web | Cache atau Wasm dry run | `flutter clean && flutter pub get`; build manual dengan `flutter build web --no-wasm-dry-run` |
 | OTP email tidak terkirim | Kredensial Brevo salah atau tanpa internet | Lewati bagian registrasi, fokus ke login dan keuangan |
@@ -110,7 +117,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 - [ ] `/api/health` merespons.
 - [ ] Flutter Web terbuka di port 5000.
 - [ ] Login akun demo berhasil dan saldo tampil.
-- [ ] `npm run verify:demo` di `backend/` menampilkan empat pemeriksaan OK.
+- [ ] `npm run verify:demo` di `backend/` menampilkan lima pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.
@@ -118,6 +125,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 ## Kalimat batasan yang jujur
 
 Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
-end-to-end adalah autentikasi, profil, dan keuangan read-only. Modul lain sudah
-memiliki rancangan UI dan akan diintegrasikan pada tahap berikutnya. Database
-dan API sudah dipisahkan sehingga penambahan modul tidak mengubah arsitektur.
+end-to-end adalah autentikasi, profil, keuangan read-only, dan buku tamu.
+Modul lain sudah memiliki rancangan UI dan akan diintegrasikan pada tahap
+berikutnya. Database dan API sudah dipisahkan sehingga penambahan modul tidak
+mengubah arsitektur.
