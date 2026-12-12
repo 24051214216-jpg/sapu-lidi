@@ -14,6 +14,7 @@
  * 8. daftar laporan SOS.
  * 9. daftar kegiatan agenda.
  * 10. daftar absensi.
+ * 11. daftar berita.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -224,6 +225,21 @@ async function run() {
     Array.isArray(attendanceList)
       ? `${attendanceList.length} absensi`
       : attendances.body?.message,
+  );
+
+  const news = await requestJson('/api/v1/news?limit=3', {
+    headers: authHeaders,
+  });
+  const newsList = news.body?.data?.news;
+
+  record(
+    'Daftar berita',
+    news.response.ok &&
+      news.body?.success === true &&
+      Array.isArray(newsList),
+    Array.isArray(newsList)
+      ? `${newsList.length} berita`
+      : news.body?.message,
   );
 }
 

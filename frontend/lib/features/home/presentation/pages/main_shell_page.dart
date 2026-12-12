@@ -252,11 +252,13 @@ class _MainShellPageState extends State<MainShellPage> {
     );
   }
 
-  void _openBerita() {
+  void _openBerita({String? newsId}) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => BeritaPage(
+          user: _user,
+          initialNewsId: newsId,
           onOpenProfile: () {
             Navigator.of(context).pop();
             _navigateTo(4);
@@ -332,6 +334,7 @@ class _MainShellPageState extends State<MainShellPage> {
           onNavigate: _navigateTo,
           onSos: _openSosPage,
           onOpenBerita: _openBerita,
+          onOpenNewsDetail: (id) => _openBerita(newsId: id),
         );
 
       case 1:
@@ -360,6 +363,7 @@ class _MainShellPageState extends State<MainShellPage> {
           onNavigate: _navigateTo,
           onSos: _openSosPage,
           onOpenBerita: _openBerita,
+          onOpenNewsDetail: (id) => _openBerita(newsId: id),
         );
     }
   }

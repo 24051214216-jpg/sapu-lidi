@@ -4,8 +4,70 @@ import 'package:sapu_lidi/features/aspiration/presentation/pages/aspirasi_page.d
 import 'package:sapu_lidi/features/e_letter/presentation/pages/letter_request_page.dart';
 import 'package:sapu_lidi/features/guest_book/presentation/pages/guest_book_page.dart';
 import 'package:sapu_lidi/features/home/presentation/pages/home_page.dart';
+import 'package:sapu_lidi/features/news/domain/entities/news_article.dart';
+import 'package:sapu_lidi/features/news/domain/repositories/news_repository.dart';
 
-Widget _app({required ValueChanged<int> onNavigate}) {
+class _FakeNewsRepository implements NewsRepository {
+  final article = NewsArticle(
+    id: '61111111-1111-4111-8111-111111111101',
+    authorId: '11111111-1111-4111-8111-111111111111',
+    judul: 'Jadwal Pengambilan Sampah Berubah',
+    konten: 'Pengambilan sampah pukul 06.00 WIB mulai pekan depan.',
+    kategori: 'Lingkungan',
+    status: 'TERBIT',
+    statusLabel: 'Terbit',
+    isPublished: true,
+    namaPenulis: 'Budi Santoso (Demo)',
+    createdAt: DateTime(2026, 12, 6, 8),
+    updatedAt: DateTime(2026, 12, 6, 8),
+  );
+
+  @override
+  Future<List<NewsArticle>> getNews({
+    String? kategori,
+    String? cakupan,
+    String? q,
+    String? status,
+    int? limit,
+  }) async {
+    return [article];
+  }
+
+  @override
+  Future<NewsArticle> getNewsById(String id) async => article;
+
+  @override
+  Future<NewsArticle> createNews({
+    required String judul,
+    required String konten,
+    required String kategori,
+    String? gambarUrl,
+  }) async =>
+      article;
+
+  @override
+  Future<NewsArticle> updateNews(
+    String id, {
+    String? judul,
+    String? konten,
+    String? kategori,
+    String? gambarUrl,
+  }) async =>
+      article;
+
+  @override
+  Future<NewsArticle> updateNewsStatus(String id, String status) async =>
+      article;
+
+  @override
+  Future<NewsArticle> deleteNews(String id) async => article;
+}
+
+Widget _app({
+  required ValueChanged<int> onNavigate,
+  NewsRepository? newsRepository,
+  ValueChanged<String>? onOpenNewsDetail,
+}) {
   return MaterialApp(
     home: Scaffold(
       body: HomePage(
@@ -19,6 +81,8 @@ Widget _app({required ValueChanged<int> onNavigate}) {
         onNavigate: onNavigate,
         onSos: () {},
         onOpenBerita: () {},
+        newsRepository: newsRepository,
+        onOpenNewsDetail: onOpenNewsDetail,
       ),
     ),
   );
@@ -84,5 +148,35 @@ void main() {
     await _tapTile(tester, 'Aspirasi');
 
     expect(find.byType(AspirasiPage), findsOneWidget);
+  });
+
+  testWidgets('pratinjau warta menampilkan berita server dan membuka detail',
+      (tester) async {
+    final repository = _FakeNewsRepository();
+    String? openedId;
+
+    await tester.pumpWidget(
+      _app(
+        onNavigate: (_) {},
+        newsRepository: repository,
+        onOpenNewsDetail: (id) => openedId = id,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    _drainLayoutExceptions(tester);
+
+    await tester.ensureVisible(
+      find.text('Jadwal Pengambilan Sampah Berubah').first,
+    );
+    _drainLayoutExceptions(tester);
+    await tester.pump();
+
+    expect(find.text('Jadwal Pengambilan Sampah Berubah'), findsWidgets);
+
+    await tester.tap(find.text('Jadwal Pengambilan Sampah Berubah').first);
+    await tester.pump();
+
+    expect(openedId, repository.article.id);
   });
 }

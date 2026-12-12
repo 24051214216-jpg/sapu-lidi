@@ -916,6 +916,217 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /news:
+    get:
+      tags: [Berita]
+      summary: Daftar berita
+      description: >
+        Warga hanya melihat berita TERBIT. Pengurus (`KETUA_RT`/
+        `KOORDINATOR`) melihat semua status dan dapat memfilter `status`.
+        Query opsional `kategori`, `cakupan` (`internal`/`lingkungan`),
+        `q` (pencarian judul/konten), dan `limit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: kategori
+          schema: { type: string, enum: [Pengumuman, Keamanan, Lingkungan, Kerja Bakti, Kabar Duka, Syukuran & Hajatan, Barang Hilang / Ditemukan, Kabar Umum] }
+        - in: query
+          name: cakupan
+          schema: { type: string, enum: [internal, lingkungan] }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 100 }
+        - in: query
+          name: status
+          schema: { type: string, enum: [MENUNGGU, TERBIT, DITOLAK] }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Daftar berita
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      news:
+                        type: array
+                        items: { $ref: '#/components/schemas/NewsArticle' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Berita]
+      summary: Membuat berita atau mengajukan kabar
+      description: >
+        Pengurus langsung menerbitkan (`TERBIT`); warga mengirim kabar
+        berstatus `MENUNGGU` sampai diverifikasi pengurus.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateNewsRequest' }
+      responses:
+        '201':
+          description: Berita disimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      news: { $ref: '#/components/schemas/NewsArticle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /news/{id}:
+    get:
+      tags: [Berita]
+      summary: Detail satu berita
+      description: >
+        Berita yang belum terbit hanya dapat dilihat pengurus; bagi
+        pengguna lain mengembalikan 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detail berita
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      news: { $ref: '#/components/schemas/NewsArticle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Berita]
+      summary: Mengubah berita
+      description: >
+        Pengurus dapat mengubah semua berita. Penulis dapat mengubah
+        kabarnya sendiri selama masih `MENUNGGU`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateNewsRequest' }
+      responses:
+        '200':
+          description: Berita diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      news: { $ref: '#/components/schemas/NewsArticle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Berita]
+      summary: Menghapus berita (arsip lunak)
+      description: >
+        Pengurus dapat menghapus semua berita; penulis hanya kabarnya
+        yang masih `MENUNGGU`. Berita terhapus tidak lagi tampil.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Berita dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      news: { $ref: '#/components/schemas/NewsArticle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /news/{id}/status:
+    patch:
+      tags: [Berita]
+      summary: Mengubah status publikasi (pengurus)
+      description: >
+        Hanya `KETUA_RT`/`KOORDINATOR`. Transisi: `MENUNGGU` ke
+        `TERBIT`/`DITOLAK`; `TERBIT` ke `DITOLAK`; `DITOLAK` final.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateNewsStatusRequest' }
+      responses:
+        '200':
+          description: Status diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      news: { $ref: '#/components/schemas/NewsArticle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -1209,6 +1420,51 @@ components:
         eventJudul: { type: string, nullable: true }
         eventLokasi: { type: string, nullable: true }
         distanceMeters: { type: integer, description: 'Hanya pada respons pembuatan absensi' }
+    CreateNewsRequest:
+      type: object
+      required: [judul, konten, kategori]
+      properties:
+        judul: { type: string, minLength: 5, maxLength: 200 }
+        konten: { type: string, minLength: 10, maxLength: 5000 }
+        kategori:
+          type: string
+          enum: [Pengumuman, Keamanan, Lingkungan, Kerja Bakti, Kabar Duka, Syukuran & Hajatan, Barang Hilang / Ditemukan, Kabar Umum]
+        gambarUrl: { type: string, maxLength: 500, nullable: true }
+    UpdateNewsRequest:
+      type: object
+      properties:
+        judul: { type: string, minLength: 5, maxLength: 200 }
+        konten: { type: string, minLength: 10, maxLength: 5000 }
+        kategori:
+          type: string
+          enum: [Pengumuman, Keamanan, Lingkungan, Kerja Bakti, Kabar Duka, Syukuran & Hajatan, Barang Hilang / Ditemukan, Kabar Umum]
+        gambarUrl: { type: string, maxLength: 500, nullable: true }
+    UpdateNewsStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [MENUNGGU, TERBIT, DITOLAK]
+    NewsArticle:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        authorId: { type: string, format: uuid }
+        judul: { type: string }
+        konten: { type: string }
+        kategori: { type: string }
+        gambarUrl: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [MENUNGGU, TERBIT, DITOLAK]
+        statusLabel: { type: string }
+        isPublished: { type: boolean }
+        namaPenulis: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
     SuccessEnvelope:
       type: object
       properties:

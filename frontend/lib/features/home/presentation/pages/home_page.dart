@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/network/dio_client.dart';
 import '../../../agenda/presentation/pages/agenda_list_page.dart';
 import '../../../aspiration/presentation/pages/aspirasi_page.dart';
 import '../../../e_letter/presentation/pages/letter_request_page.dart';
 import '../../../finance/data/models/finance_summary_model.dart';
 import '../../../guest_book/presentation/pages/guest_book_page.dart';
+import '../../../news/data/datasources/news_remote_datasource.dart';
+import '../../../news/data/repositories/news_repository_impl.dart';
+import '../../../news/domain/entities/news_article.dart';
+import '../../../news/domain/repositories/news_repository.dart';
+import '../../../news/domain/usecases/get_news.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -15,6 +21,8 @@ class HomePage extends StatelessWidget {
     required this.onSos,
     required this.onOpenBerita, // ✅ Tambahan parameter
     this.financeSummary,
+    this.newsRepository,
+    this.onOpenNewsDetail,
   });
 
   final Map<String, dynamic> user;
@@ -22,6 +30,12 @@ class HomePage extends StatelessWidget {
   final ValueChanged<int> onNavigate;
   final VoidCallback onSos;
   final VoidCallback onOpenBerita; // ✅ Tambahan properti
+
+  /// Dapat diisi saat pengujian untuk pratinjau warta terkini.
+  final NewsRepository? newsRepository;
+
+  /// Dipanggil saat kartu warta diketuk dengan id berita terkait.
+  final ValueChanged<String>? onOpenNewsDetail;
 
   static const Color _green = Color(0xFF107C41);
   static const Color _greenDark = Color(0xFF084C27);
@@ -880,127 +894,10 @@ class HomePage extends StatelessWidget {
 
   // ✅ Method Baru: _buildNewsPreview() menggantikan _buildNewsEmpty()
   Widget _buildNewsPreview() {
-    final news = [
-      (
-        category: 'PENGUMUMAN RT',
-        title: 'Fogging Serentak & Pemeriksaan Jentik Nyamuk DBD',
-        description:
-            'Seluruh warga dimohon membuka ventilasi rumah saat kegiatan fogging berlangsung.',
-        icon: Icons.campaign_rounded,
-      ),
-      (
-        category: 'KEAMANAN',
-        title: 'Penambahan Akses Kartu RFID Portal Masuk',
-        description:
-            'Setiap kepala keluarga berhak mendapatkan dua kartu akses gratis.',
-        icon: Icons.security_rounded,
-      ),
-    ];
-
-    return Column(
-      children: [
-        for (final item in news)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: onOpenBerita,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFE5EEE8),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 43,
-                        height: 43,
-                        decoration: BoxDecoration(
-                          color: _mint,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          item.icon,
-                          color: _green,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.category,
-                              style: GoogleFonts.inter(
-                                fontSize: 8,
-                                fontWeight: FontWeight.w800,
-                                color: _green,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: _text,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.description,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 9,
-                                height: 1.4,
-                                color: _muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: _muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: onOpenBerita,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _green,
-              side: const BorderSide(color: _border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              'Lihat Semua Warta',
-              style: GoogleFonts.inter(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-      ],
+    return _NewsPreviewSection(
+      repository: newsRepository,
+      onOpenBerita: onOpenBerita,
+      onOpenNewsDetail: onOpenNewsDetail,
     );
   }
 
@@ -1075,6 +972,248 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Pratinjau dua warta terbaru dari API untuk seksi Beranda.
+class _NewsPreviewSection extends StatefulWidget {
+  const _NewsPreviewSection({
+    this.repository,
+    required this.onOpenBerita,
+    this.onOpenNewsDetail,
+  });
+
+  final NewsRepository? repository;
+  final VoidCallback onOpenBerita;
+  final ValueChanged<String>? onOpenNewsDetail;
+
+  @override
+  State<_NewsPreviewSection> createState() => _NewsPreviewSectionState();
+}
+
+class _NewsPreviewSectionState extends State<_NewsPreviewSection> {
+  static const Color _green = Color(0xFF107C41);
+  static const Color _mint = Color(0xFFE8FFF0);
+  static const Color _text = Color(0xFF17251C);
+  static const Color _muted = Color(0xFF718078);
+  static const Color _border = Color(0xFFBDEFD2);
+
+  late final NewsRepository _repository;
+  late Future<List<NewsArticle>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ??
+        NewsRepositoryImpl(NewsRemoteDataSource(DioClient.create()));
+    _future = _load();
+  }
+
+  Future<List<NewsArticle>> _load() {
+    return GetNews(_repository)(status: 'TERBIT', limit: 2);
+  }
+
+  IconData _iconFor(String kategori) {
+    switch (kategori) {
+      case 'Keamanan':
+        return Icons.security_rounded;
+      case 'Kerja Bakti':
+        return Icons.volunteer_activism_rounded;
+      case 'Lingkungan':
+        return Icons.eco_rounded;
+      case 'Kabar Duka':
+        return Icons.favorite_rounded;
+      default:
+        return Icons.campaign_rounded;
+    }
+  }
+
+  String _categoryLabel(String kategori) {
+    if (kategori == 'Pengumuman') return 'PENGUMUMAN RT';
+    return kategori.toUpperCase();
+  }
+
+  Widget _card(NewsArticle article) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () {
+            if (widget.onOpenNewsDetail != null) {
+              widget.onOpenNewsDetail!.call(article.id);
+            } else {
+              widget.onOpenBerita();
+            }
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFFE5EEE8),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: _mint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    _iconFor(article.kategori),
+                    color: _green,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _categoryLabel(article.kategori),
+                        style: GoogleFonts.inter(
+                          fontSize: 8,
+                          fontWeight: FontWeight.w800,
+                          color: _green,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        article.judul,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: _text,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        article.konten,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 9,
+                          height: 1.4,
+                          color: _muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 5),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: _muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _statusCard(String message, {bool showRetry = false}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5EEE8)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: _muted,
+              height: 1.5,
+            ),
+          ),
+          if (showRetry) ...[
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  _future = _load();
+                });
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Coba Lagi'),
+              style: TextButton.styleFrom(foregroundColor: _green),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<NewsArticle>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final Widget content;
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          content = const Padding(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            child: Center(
+              child: CircularProgressIndicator(color: _green),
+            ),
+          );
+        } else if (snapshot.hasError) {
+          content = _statusCard('Warta belum dapat dimuat.', showRetry: true);
+        } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          content = _statusCard('Belum ada warta terbaru.');
+        } else {
+          content = Column(
+            children: [
+              for (final article in snapshot.data!) _card(article),
+            ],
+          );
+        }
+
+        return Column(
+          children: [
+            content,
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: widget.onOpenBerita,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _green,
+                  side: const BorderSide(color: _border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  'Lihat Semua Warta',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

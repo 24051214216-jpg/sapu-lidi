@@ -18,9 +18,10 @@ bukan rencana.
 | SOS | Form, `GET/POST /emergencies`, `PATCH /emergencies/{id}/status` | Berjalan |
 | Agenda | `GET /events`, `GET /events/{id}` (read-only) | Berjalan |
 | Absensi | `GET/POST /attendances` (multipart), `GET /attendances/{id}/photo` | Berjalan |
+| Berita | `GET/POST /news`, `PUT/PATCH/DELETE /news/{id}` | Berjalan |
 | Logout | Kembali ke onboarding dan sesi lokal dihapus | Berjalan |
 
-Modul berita dan aspirasi masih menampilkan data simulasi lokal. Jangan
+Modul aspirasi masih menampilkan data simulasi lokal. Jangan
 mengklaim modul tersebut sudah terhubung ke database.
 
 ## Persiapan sekali di awal
@@ -163,7 +164,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 - [ ] `/api/health` merespons.
 - [ ] Flutter Web terbuka di port 5000.
 - [ ] Login akun demo berhasil dan saldo tampil.
-- [ ] `npm run verify:demo` di `backend/` menampilkan sebelas pemeriksaan OK.
+- [ ] `npm run verify:demo` di `backend/` menampilkan dua belas pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.
@@ -172,6 +173,6 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 
 Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
 end-to-end adalah autentikasi, profil, keuangan read-only, buku tamu, e-surat,
-inventaris, SOS, agenda (read-only), dan absensi. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
+inventaris, SOS, agenda (read-only), absensi, dan berita. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
 pada tahap berikutnya. Database dan API sudah dipisahkan sehingga penambahan
 modul tidak mengubah arsitektur.

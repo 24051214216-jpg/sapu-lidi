@@ -255,6 +255,7 @@ CREATE TABLE public."News" (
     konten text NOT NULL,
     kategori text NOT NULL,
     "gambarUrl" text,
+    status text DEFAULT 'TERBIT'::text NOT NULL,
     "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     "updatedAt" timestamp(3) without time zone NOT NULL,
     "deletedAt" timestamp(3) without time zone

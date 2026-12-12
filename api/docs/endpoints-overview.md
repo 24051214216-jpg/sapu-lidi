@@ -332,11 +332,36 @@ isMocked=false
 foto=<berkas JPEG/WebP>
 ```
 
+## Berita
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/news` | - (query `kategori`, `cakupan`, `q`, `status`, `limit` opsional) | Bearer | Warga: hanya TERBIT. Pengurus (`KETUA_RT`/`KOORDINATOR`): semua status, dapat difilter |
+| GET | `/news/{id}` | - | Bearer | Detail; yang belum terbit hanya untuk pengurus (lainnya 404) |
+| POST | `/news` | `judul`, `konten`, `kategori`, `gambarUrl` opsional | Bearer | Pengurus langsung TERBIT; warga berstatus MENUNGGU |
+| PUT | `/news/{id}` | `judul`/`konten`/`kategori`/`gambarUrl` opsional | Bearer | Pengurus semua; penulis hanya kabarnya yang MENUNGGU |
+| PATCH | `/news/{id}/status` | `status` | Bearer (KETUA_RT/KOORDINATOR) | `MENUNGGU`→`TERBIT`/`DITOLAK`; `TERBIT`→`DITOLAK`; `DITOLAK` final |
+| DELETE | `/news/{id}` | - | Bearer | Soft-delete: pengurus semua; penulis hanya kabarnya yang MENUNGGU |
+
+Aturan bisnis dan validasi:
+
+- Migration `20261212_add_news_status.sql` menambah kolom `status`
+  (default `TERBIT` agar berita lama tetap tampil) dan indeks
+  `(status, createdAt)`.
+- `kategori` harus salah satu nilai kanonis: Pengumuman, Keamanan,
+  Lingkungan, Kerja Bakti, Kabar Duka, Syukuran & Hajatan,
+  Barang Hilang / Ditemukan, Kabar Umum.
+- Cakupan tab: `internal` = Pengumuman + Keamanan; `lingkungan` =
+  kategori lainnya. Pemetaan ini dinyatakan eksplisit di backend, bukan tebakan UI.
+- Pencarian `q` mencocokkan judul dan konten (ILIKE).
+- Judul 5–200 karakter; konten 10–5000 karakter.
+- Penghapusan bersifat lunak (`deletedAt`); berita terhapus tidak tampil dan detailnya 404.
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (berita, notifikasi, admin)
+Endpoint modul lain (notifikasi, admin)
 **belum tersedia**.

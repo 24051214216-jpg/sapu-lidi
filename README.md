@@ -24,7 +24,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
 | Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
-| Berita, aspirasi | Masih simulasi lokal dan belum punya API |
+| Aspirasi | Masih simulasi lokal dan belum punya API |
 | Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
@@ -141,6 +141,12 @@ Base URL: `/api/v1`.
 | GET | `/attendances` | Bearer | Riwayat absensi sesuai peran |
 | POST | `/attendances` | Bearer (WARGA) | Absensi multipart (selfie + GPS, geofence 100 m) |
 | GET | `/attendances/{id}/photo` | Bearer (pemilik/petugas) | Foto selfie absensi (privat, terautentikasi) |
+| GET | `/news` | Bearer | Daftar berita (filter kategori/cakupan/pencarian/status untuk pengurus) |
+| GET | `/news/{id}` | Bearer | Detail berita |
+| POST | `/news` | Bearer | Pengurus menerbitkan; warga mengajukan untuk verifikasi |
+| PUT | `/news/{id}` | Bearer | Mengubah berita sesuai kewenangan |
+| PATCH | `/news/{id}/status` | Bearer (KETUA_RT/KOORDINATOR) | Menerbitkan/menolak/menarik berita |
+| DELETE | `/news/{id}` | Bearer | Mengarsipkan berita (soft-delete) sesuai kewenangan |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 
@@ -169,8 +175,8 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 ## Batasan yang diketahui
 
 - Modul bisnis selain autentikasi, keuangan read-only, buku tamu, e-surat,
-  inventaris, SOS, agenda read-only, dan absensi belum punya API. Agenda
-  belum dapat dibuat/diubah lewat API pada tahap ini.
+  inventaris, SOS, agenda read-only, absensi, dan berita belum punya API.
+  Agenda belum dapat dibuat/diubah lewat API pada tahap ini.
 - Deteksi mock GPS di Flutter Web tidak dapat diandalkan; flag `isMocked`
   hanya dicatat dari perangkat dan tidak otomatis menolak absensi. Foto
   absensi disimpan pada private storage server (bukan di database) dan

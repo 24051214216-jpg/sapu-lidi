@@ -1,42 +1,44 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../../core/network/dio_client.dart';
+import '../../data/datasources/news_remote_datasource.dart';
+import '../../data/repositories/news_repository_impl.dart';
+import '../../domain/entities/news_article.dart';
+import '../../domain/repositories/news_repository.dart';
+import '../../domain/usecases/delete_news.dart';
+import '../../domain/usecases/get_news.dart';
+import '../../domain/usecases/get_news_detail.dart';
+import '../../domain/usecases/submit_news.dart';
+import '../../domain/usecases/update_news.dart';
+import '../../domain/usecases/update_news_status.dart';
 
 class BeritaPage extends StatefulWidget {
-  const BeritaPage({super.key, this.onOpenProfile});
+  const BeritaPage({
+    super.key,
+    this.onOpenProfile,
+    this.repository,
+    this.user = const {},
+    this.initialNewsId,
+  });
 
   /// Dipanggil saat avatar header diketuk (mis. menuju tab Profil).
   final VoidCallback? onOpenProfile;
 
+  /// Dapat diisi saat pengujian agar halaman tidak memanggil jaringan.
+  final NewsRepository? repository;
+
+  final Map<String, dynamic> user;
+
+  /// Bila diisi, detail berita ini dibuka setelah daftar termuat.
+  final String? initialNewsId;
+
   @override
   State<BeritaPage> createState() => _BeritaPageState();
-}
-
-class _NewsItem {
-  const _NewsItem({
-    required this.title,
-    required this.category,
-    required this.source,
-    required this.date,
-    required this.body,
-    required this.type,
-    required this.image,
-    this.views = 0,
-    this.comments = 0,
-    this.supports = 0,
-    this.featured = false,
-  });
-
-  final String title;
-  final String category;
-  final String source;
-  final String date;
-  final String body;
-  final String type;
-  final String image;
-  final int views;
-  final int comments;
-  final int supports;
-  final bool featured;
 }
 
 class _BeritaPageState extends State<BeritaPage> {
@@ -47,102 +49,184 @@ class _BeritaPageState extends State<BeritaPage> {
   static const Color border = Color(0xFFBDEFD2);
   static const Color textDark = Color(0xFF17251C);
   static const Color muted = Color(0xFF718078);
+  static const Color _red = Color(0xFFC62828);
+
+  static const List<(String?, String)> _categories = [
+    (null, 'Semua'),
+    ('Pengumuman', 'Pengumuman RT'),
+    ('Kerja Bakti', 'Kerja Bakti'),
+    ('Keamanan', 'Keamanan'),
+    ('Lingkungan', 'Lingkungan'),
+  ];
+
+  static const List<String> _formCategories = [
+    'Kabar Duka',
+    'Syukuran & Hajatan',
+    'Barang Hilang / Ditemukan',
+    'Kabar Umum',
+    'Pengumuman',
+    'Keamanan',
+    'Lingkungan',
+    'Kerja Bakti',
+  ];
 
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _bodyController = TextEditingController();
+  final TextEditingController _imageController = TextEditingController();
 
-  String _selectedCategory = 'semua';
-  String _selectedTab = 'internal';
-  String _selectedFormCategory = 'Kabar Duka';
+  Timer? _searchDebounce;
 
-  final List<_NewsItem> _articles = const [
-    _NewsItem(
-      title: 'Penyemprotan Fogging Serentak & Pemeriksaan Jentik Nyamuk DBD',
-      category: 'pengumuman',
-      source: 'Sie Kesehatan & Pengurus RT 05',
-      date: '2 jam lalu',
-      type: 'internal',
-      image:
-          'https://images.unsplash.com/photo-1584483766114-2cea6facdf57?auto=format&fit=crop&w=800&q=80',
-      body:
-          'Guna pencegahan siklus demam berdarah di musim penghujan, Sie Kesehatan RT 05 bekerja sama dengan Puskesmas Kelurahan akan melaksanakan fogging massal besok pagi. Seluruh warga dimohon mengamankan makanan dan hewan peliharaan serta membuka ventilasi rumah.',
-      featured: true,
-    ),
-    _NewsItem(
-      title: 'Hasil Rapat Evaluasi Portal Masuk: Penambahan Akses Kartu RFID',
-      category: 'keamanan',
-      source: 'Sie Keamanan Lingkungan RT 05',
-      date: 'Kemarin',
-      type: 'internal',
-      image:
-          'https://images.unsplash.com/photo-1541888946425-d0fbb186156a?auto=format&fit=crop&w=300&q=80',
-      body:
-          'Mulai 1 Desember, portal gerbang timur akan dipasang sistem palang RFID otomatis. Setiap kepala keluarga berhak mendapatkan 2 kartu akses gratis yang dapat diambil di Pos Ronda Utama.',
-      views: 42,
-      comments: 14,
-    ),
-    _NewsItem(
-      title: 'Laporan Bersih Selokan RW 08: 12 Karung Sedimen Terangkat',
-      category: 'kerja_bakti',
-      source: 'Sie Kerja Bakti & Lingkungan',
-      date: '17 Nov 2024',
-      type: 'lingkungan',
-      image:
-          'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=300&q=80',
-      body:
-          'Terima kasih atas partisipasi aktif seluruh warga RT 05 pada agenda gotong royong massal pembersihan saluran induk air jelang puncak musim hujan. Aliran parit kini terpantau lancar.',
-      supports: 88,
-    ),
-    _NewsItem(
-      title:
-          'Penyaluran Bantuan Beras Cadangan Pangan Nasional untuk 18 KK Terdaftar',
-      category: 'pengumuman',
-      source: 'Bansos & Layanan Warga RT 05',
-      date: '14 Nov 2024',
-      type: 'internal',
-      image: '',
-      body:
-          'Penyaluran bantuan beras cadangan pangan nasional dari Bapanas dialokasikan bagi 18 KK penerima manfaat terdaftar di RT 05. Harap membawa identitas asli KTP dan KK.',
-    ),
-    _NewsItem(
-      title:
-          'Jadwal Penjemputan Bank Sampah Mandiri: Cara Setor Minyak Jelantah',
-      category: 'kerja_bakti',
-      source: 'Sie Kebersihan & Lingkungan Hidup',
-      date: '12 Nov 2024',
-      type: 'lingkungan',
-      image:
-          'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=300&q=80',
-      body:
-          'Pengumpulan limbah minyak goreng bekas atau jelantah dapat disetor setiap hari Sabtu pagi di gerai Bank Sampah Bersih Berseri RT 05 untuk ditukar reward poin iuran.',
-    ),
-  ];
+  late final NewsRepository _repository;
+  late final GetNews _getNews;
+  late final GetNewsDetail _getNewsDetail;
+  late final SubmitNews _submitNews;
+  late final UpdateNews _updateNews;
+  late final UpdateNewsStatus _updateNewsStatus;
+  late final DeleteNews _deleteNews;
 
-  List<_NewsItem> get _filteredArticles {
-    final keyword = _searchController.text.trim().toLowerCase();
+  List<NewsArticle> _articles = const [];
+  bool _loading = true;
+  String? _error;
+  bool _submittingForm = false;
+  bool _initialOpened = false;
 
-    return _articles.where((article) {
-      final matchesCategory =
-          _selectedCategory == 'semua' || article.category == _selectedCategory;
+  String? _selectedCategory;
+  String _selectedScope = 'internal';
+  String? _selectedStatus;
+  String _selectedFormCategory = 'Kabar Umum';
+  NewsArticle? _editingArticle;
 
-      final matchesTab = article.type == _selectedTab;
+  String get _role => widget.user['role']?.toString() ?? 'WARGA';
 
-      final matchesSearch = keyword.isEmpty ||
-          article.title.toLowerCase().contains(keyword) ||
-          article.body.toLowerCase().contains(keyword) ||
-          article.source.toLowerCase().contains(keyword);
+  String get _userId => widget.user['id']?.toString() ?? '';
 
-      return matchesCategory && matchesTab && matchesSearch;
-    }).toList();
+  bool get _isManager => _role == 'KETUA_RT' || _role == 'KOORDINATOR';
+
+  bool get _isSearching => _searchController.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ??
+        NewsRepositoryImpl(NewsRemoteDataSource(DioClient.create()));
+    _getNews = GetNews(_repository);
+    _getNewsDetail = GetNewsDetail(_repository);
+    _submitNews = SubmitNews(_repository);
+    _updateNews = UpdateNews(_repository);
+    _updateNewsStatus = UpdateNewsStatus(_repository);
+    _deleteNews = DeleteNews(_repository);
+
+    _searchController.addListener(_onSearchChanged);
+    _load();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _titleController.dispose();
     _bodyController.dispose();
+    _imageController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), _load);
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final articles = await _getNews(
+        kategori: _selectedCategory,
+        cakupan: _selectedScope,
+        q: _searchController.text.trim().isEmpty
+            ? null
+            : _searchController.text.trim(),
+        status: _isManager ? _selectedStatus : null,
+        limit: 50,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _articles = articles;
+        _loading = false;
+      });
+
+      await _openInitialArticle();
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  Future<void> _openInitialArticle() async {
+    final initialId = widget.initialNewsId;
+    if (initialId == null || _initialOpened || !mounted) return;
+    _initialOpened = true;
+
+    NewsArticle? target;
+    for (final article in _articles) {
+      if (article.id == initialId) {
+        target = article;
+        break;
+      }
+    }
+
+    if (target == null) {
+      try {
+        target = await _getNewsDetail(initialId);
+      } catch (_) {
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    _openDetail(target);
+  }
+
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      final data = error.response?.data;
+      final serverMessage = data is Map ? data['message']?.toString() : null;
+
+      if (statusCode == 401) {
+        return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+      }
+
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
+
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError) {
+        return 'Tidak dapat terhubung ke server SapuLidi. '
+            'Periksa jaringan lalu coba lagi.';
+      }
+    }
+
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+
+    if (message.isNotEmpty && message != 'Exception') {
+      return message;
+    }
+
+    return 'Berita belum dapat dimuat. Silakan coba lagi.';
   }
 
   void _showToast(String message) {
@@ -163,15 +247,154 @@ class _BeritaPageState extends State<BeritaPage> {
       );
   }
 
-  void _openDetail(_NewsItem article) {
+  String _relativeDate(DateTime? date) {
+    if (date == null) return '-';
+
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+
+    final now = DateTime.now();
+    final local = date.toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    final diff = today.difference(day).inDays;
+
+    if (diff <= 0) {
+      final hours = now.difference(local).inHours;
+      if (hours <= 0) return 'Baru saja';
+      if (hours < 24) return '$hours jam lalu';
+      return 'Hari ini';
+    }
+    if (diff == 1) return 'Kemarin';
+
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
+  }
+
+  String _categoryLabel(String kategori) {
+    if (kategori == 'Pengumuman') return 'PENGUMUMAN RT';
+    return kategori.toUpperCase();
+  }
+
+  Widget _categoryBadge(String kategori) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: mint,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        _categoryLabel(kategori),
+        style: GoogleFonts.inter(
+          fontSize: 8,
+          fontWeight: FontWeight.w900,
+          color: green,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+
+  Future<void> _shareArticle(NewsArticle article) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: '${article.judul}\n\n${article.konten}'),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _showToast('Berbagi tidak tersedia pada perangkat ini.');
+    }
+  }
+
+  bool _canEdit(NewsArticle article) {
+    if (_isManager) return true;
+    return article.authorId == _userId && article.isWaiting;
+  }
+
+  bool _canDelete(NewsArticle article) => _canEdit(article);
+
+  Future<void> _changeStatus(NewsArticle article, String status) async {
+    try {
+      await _updateNewsStatus(article.id, status);
+
+      if (!mounted) return;
+
+      _showToast(
+        status == 'TERBIT'
+            ? 'Berita berhasil diterbitkan.'
+            : 'Berita berhasil ditolak dan tidak ditampilkan ke warga.',
+      );
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      _showToast(_errorMessage(error));
+    }
+  }
+
+  Future<void> _deleteArticle(NewsArticle article) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Hapus Berita',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          'Berita "${article.judul}" akan dihapus dan tidak lagi tampil '
+          'di aplikasi. Tindakan ini dapat dibatalkan hanya oleh pengurus '
+          'melalui data pendukung.',
+          style: GoogleFonts.inter(fontSize: 12, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Ya, Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _deleteNews(article.id);
+
+      if (!mounted) return;
+
+      _showToast('Berita berhasil dihapus.');
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      _showToast(_errorMessage(error));
+    }
+  }
+
+  void _openDetail(NewsArticle article) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
+      builder: (sheetContext) {
         return Container(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.85,
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.85,
           ),
           padding: const EdgeInsets.fromLTRB(22, 12, 22, 25),
           decoration: const BoxDecoration(
@@ -202,10 +425,35 @@ class _BeritaPageState extends State<BeritaPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _categoryBadge(article.category),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _categoryBadge(article.kategori),
+                              if (!article.isPublished)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF2DB),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    article.statusLabel.toUpperCase(),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.w900,
+                                      color: const Color(0xFFB7791F),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                           const SizedBox(height: 10),
                           Text(
-                            article.title,
+                            article.judul,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -214,7 +462,7 @@ class _BeritaPageState extends State<BeritaPage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            '${article.source} • ${article.date}',
+                            '${article.namaPenulis ?? article.authorId} • ${_relativeDate(article.createdAt)}',
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               color: muted,
@@ -224,12 +472,26 @@ class _BeritaPageState extends State<BeritaPage> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Navigator.pop(sheetContext),
                       icon: const Icon(Icons.close_rounded),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+                if (article.gambarUrl != null &&
+                    article.gambarUrl!.isNotEmpty) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.network(
+                      article.gambarUrl!,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
@@ -239,7 +501,7 @@ class _BeritaPageState extends State<BeritaPage> {
                     border: Border.all(color: const Color(0xFFE5EBE7)),
                   ),
                   child: Text(
-                    article.body,
+                    article.konten,
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       height: 1.7,
@@ -264,7 +526,9 @@ class _BeritaPageState extends State<BeritaPage> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Telah terverifikasi oleh Sie Humas & Sekretariat RT 05 / RW 08',
+                          article.isPublished
+                              ? 'Telah terbit untuk warga RT 05 / RW 08'
+                              : 'Menunggu verifikasi pengurus sebelum disiarkan',
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -275,15 +539,85 @@ class _BeritaPageState extends State<BeritaPage> {
                     ],
                   ),
                 ),
+                if (_isManager && article.isWaiting) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            Navigator.pop(sheetContext);
+                            await _changeStatus(article, 'TERBIT');
+                          },
+                          icon: const Icon(Icons.publish_rounded, size: 17),
+                          label: const Text('Terbitkan'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: green,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            Navigator.pop(sheetContext);
+                            await _changeStatus(article, 'DITOLAK');
+                          },
+                          icon: const Icon(Icons.block_rounded, size: 17),
+                          label: const Text('Tolak'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _red,
+                            side: const BorderSide(color: _red),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_canEdit(article)) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _openSubmitForm(editing: article);
+                      },
+                      icon: const Icon(Icons.edit_outlined, size: 17),
+                      label: const Text('Ubah Berita'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: darkGreen,
+                        side: const BorderSide(color: green),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_canDelete(article)) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(sheetContext);
+                        await _deleteArticle(article);
+                      },
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 17, color: _red),
+                      label: const Text(
+                        'Hapus Berita',
+                        style: TextStyle(color: _red),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _showToast(
-                          'Fitur berbagi akan tersedia pada integrasi berikutnya.');
-                    },
+                    onPressed: () => _shareArticle(article),
                     icon: const Icon(Icons.share_rounded),
                     label: const Text('Bagikan Berita'),
                     style: ElevatedButton.styleFrom(
@@ -304,10 +638,15 @@ class _BeritaPageState extends State<BeritaPage> {
     );
   }
 
-  void _openSubmitForm() {
-    _titleController.clear();
-    _bodyController.clear();
-    _selectedFormCategory = 'Kabar Duka';
+  void _openSubmitForm({NewsArticle? editing}) {
+    setState(() {
+      _editingArticle = editing;
+      _titleController.text = editing?.judul ?? '';
+      _bodyController.text = editing?.konten ?? '';
+      _imageController.text = editing?.gambarUrl ?? '';
+      _selectedFormCategory = editing?.kategori ?? 'Kabar Umum';
+      _submitError = null;
+    });
 
     showModalBottomSheet<void>(
       context: context,
@@ -366,14 +705,20 @@ class _BeritaPageState extends State<BeritaPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Kirim Kabar Warga',
+                                  editing == null
+                                      ? 'Kirim Kabar Warga'
+                                      : 'Ubah Berita',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontWeight: FontWeight.w900,
                                     fontSize: 15,
                                   ),
                                 ),
                                 Text(
-                                  'Akan ditinjau pengurus RT sebelum disiarkan',
+                                  editing != null
+                                      ? 'Perubahan langsung tersimpan di server'
+                                      : _isManager
+                                          ? 'Langsung terbit untuk warga RT 05'
+                                          : 'Akan ditinjau pengurus RT sebelum disiarkan',
                                   style: GoogleFonts.inter(
                                     fontSize: 9,
                                     color: muted,
@@ -391,26 +736,16 @@ class _BeritaPageState extends State<BeritaPage> {
                       const SizedBox(height: 22),
                       _formLabel('Kategori Warta'),
                       DropdownButtonFormField<String>(
-                        value: _selectedFormCategory,
+                        initialValue: _selectedFormCategory,
                         decoration: _inputDecoration(),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'Kabar Duka',
-                            child: Text('Kabar Lelayu / Duka Cita'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Syukuran & Hajatan',
-                            child: Text('Syukuran / Undangan Warga'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Barang Hilang / Ditemukan',
-                            child: Text('Barang Hilang / Ditemukan'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Kabar Umum',
-                            child: Text('Kabar Umum Lingkungan'),
-                          ),
-                        ],
+                        items: _formCategories
+                            .map(
+                              (value) => DropdownMenuItem(
+                                value: value,
+                                child: Text(value),
+                              ),
+                            )
+                            .toList(),
                         onChanged: (value) {
                           if (value != null) {
                             setSheetState(() {
@@ -438,25 +773,124 @@ class _BeritaPageState extends State<BeritaPage> {
                               'Tuliskan hari, tanggal, waktu, alamat rumah, dan informasi penting lainnya...',
                         ),
                       ),
+                      const SizedBox(height: 15),
+                      _formLabel('URL Gambar (Opsional)'),
+                      TextField(
+                        controller: _imageController,
+                        keyboardType: TextInputType.url,
+                        decoration: _inputDecoration(
+                          hint: 'https://... (kosongkan bila tanpa gambar)',
+                        ),
+                      ),
+                      if (_submitError != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _submitError!,
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: _red,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 22),
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: () {
-                            if (_titleController.text.trim().isEmpty ||
-                                _bodyController.text.trim().isEmpty) {
-                              _showToast(
-                                  'Mohon lengkapi judul dan rincian kabar.');
-                              return;
-                            }
+                          onPressed: _submittingForm
+                              ? null
+                              : () async {
+                                  final judul = _titleController.text.trim();
+                                  final konten = _bodyController.text.trim();
 
-                            Navigator.pop(sheetContext);
-                            _showToast(
-                              'Kabar berhasil diajukan secara lokal untuk simulasi verifikasi RT.',
-                            );
-                          },
-                          icon: const Icon(Icons.send_rounded),
-                          label: const Text('Kirim untuk Verifikasi RT'),
+                                  if (judul.length < 5) {
+                                    _showToast(
+                                        'Judul kabar minimal 5 karakter.');
+                                    return;
+                                  }
+                                  if (konten.length < 10) {
+                                    _showToast(
+                                        'Rincian kabar minimal 10 karakter.');
+                                    return;
+                                  }
+
+                                  final sheetNavigator =
+                                      Navigator.of(sheetContext);
+
+                                  setState(() {
+                                    _submittingForm = true;
+                                    _submitError = null;
+                                  });
+                                  setSheetState(() {});
+
+                                  try {
+                                    final imageUrl =
+                                        _imageController.text.trim();
+
+                                    if (editing == null) {
+                                      await _submitNews(
+                                        judul: judul,
+                                        konten: konten,
+                                        kategori: _selectedFormCategory,
+                                        gambarUrl:
+                                            imageUrl.isEmpty ? null : imageUrl,
+                                      );
+                                    } else {
+                                      await _updateNews(
+                                        editing.id,
+                                        judul: judul,
+                                        konten: konten,
+                                        kategori: _selectedFormCategory,
+                                        gambarUrl:
+                                            imageUrl.isEmpty ? null : imageUrl,
+                                      );
+                                    }
+
+                                    if (!mounted) return;
+
+                                    setState(() {
+                                      _submittingForm = false;
+                                    });
+
+                                    sheetNavigator.pop();
+                                    _showToast(
+                                      editing != null
+                                          ? 'Berita berhasil diperbarui.'
+                                          : _isManager
+                                              ? 'Berita berhasil diterbitkan.'
+                                              : 'Kabar berhasil diajukan dan menunggu verifikasi pengurus.',
+                                    );
+                                    await _load();
+                                  } catch (error) {
+                                    if (!mounted) return;
+
+                                    setState(() {
+                                      _submittingForm = false;
+                                    });
+                                    setSheetState(() {
+                                      _submitError = _errorMessage(error);
+                                    });
+                                  }
+                                },
+                          icon: _submittingForm
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.send_rounded),
+                          label: Text(
+                            _submittingForm
+                                ? 'Mengirim...'
+                                : editing != null
+                                    ? 'Simpan Perubahan'
+                                    : _isManager
+                                        ? 'Terbitkan Berita'
+                                        : 'Kirim untuk Verifikasi RT',
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: green,
                             foregroundColor: Colors.white,
@@ -477,6 +911,8 @@ class _BeritaPageState extends State<BeritaPage> {
       },
     );
   }
+
+  String? _submitError;
 
   Widget _formLabel(String label) {
     return Padding(
@@ -503,57 +939,16 @@ class _BeritaPageState extends State<BeritaPage> {
       fillColor: const Color(0xFFF7F9F8),
       contentPadding: const EdgeInsets.all(14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFFE1E8E3)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFFE1E8E3)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: green, width: 1.4),
-      ),
-    );
-  }
-
-  Widget _categoryBadge(String category) {
-    Color color;
-    Color backgroundColor;
-
-    switch (category) {
-      case 'keamanan':
-        color = const Color(0xFF1D4ED8);
-        backgroundColor = const Color(0xFFEFF6FF);
-        break;
-      case 'kerja_bakti':
-        color = const Color(0xFF087443);
-        backgroundColor = mint;
-        break;
-      default:
-        color = const Color(0xFF087443);
-        backgroundColor = mint;
-    }
-
-    final label = switch (category) {
-      'keamanan' => 'Keamanan Lingkungan',
-      'kerja_bakti' => 'Kerja Bakti & Lingkungan',
-      _ => 'Pengumuman RT',
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Text(
-        label.toUpperCase(),
-        style: GoogleFonts.inter(
-          color: color,
-          fontSize: 9,
-          fontWeight: FontWeight.w800,
-        ),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: green),
       ),
     );
   }
@@ -578,8 +973,8 @@ class _BeritaPageState extends State<BeritaPage> {
                 height: 38,
                 decoration: BoxDecoration(
                   color: mint,
-                  border: Border.all(color: border),
                   borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: border),
                 ),
                 child: const Icon(
                   Icons.arrow_back_rounded,
@@ -677,7 +1072,6 @@ class _BeritaPageState extends State<BeritaPage> {
       ),
       child: TextField(
         controller: _searchController,
-        onChanged: (_) => setState(() {}),
         style: GoogleFonts.inter(fontSize: 11),
         decoration: InputDecoration(
           hintText: 'Cari warta warga, edaran RT, bansos...',
@@ -695,7 +1089,6 @@ class _BeritaPageState extends State<BeritaPage> {
               : IconButton(
                   onPressed: () {
                     _searchController.clear();
-                    setState(() {});
                   },
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
@@ -707,17 +1100,10 @@ class _BeritaPageState extends State<BeritaPage> {
   }
 
   Widget _buildCategoryFilters() {
-    final categories = [
-      ('semua', 'Semua (8)'),
-      ('pengumuman', 'Pengumuman RT'),
-      ('kerja_bakti', 'Kerja Bakti'),
-      ('keamanan', 'Keamanan'),
-    ];
-
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: categories.map((item) {
+        children: _categories.map((item) {
           final selected = _selectedCategory == item.$1;
 
           return Padding(
@@ -727,6 +1113,7 @@ class _BeritaPageState extends State<BeritaPage> {
               selected: selected,
               onSelected: (_) {
                 setState(() => _selectedCategory = item.$1);
+                _load();
               },
               selectedColor: green,
               backgroundColor: Colors.white,
@@ -747,155 +1134,44 @@ class _BeritaPageState extends State<BeritaPage> {
     );
   }
 
-  Widget _buildFeatured() {
-    final article = _articles.first;
+  Widget _buildStatusFilters() {
+    const statuses = <(String?, String)>[
+      (null, 'Semua Status'),
+      ('TERBIT', 'Terbit'),
+      ('MENUNGGU', 'Menunggu'),
+      ('DITOLAK', 'Ditolak'),
+    ];
 
-    return GestureDetector(
-      onTap: () => _openDetail(article),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(color: border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                SizedBox(
-                  height: 175,
-                  width: double.infinity,
-                  child: Image.network(
-                    article.image,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: darkGreen,
-                      child: const Icon(
-                        Icons.campaign_rounded,
-                        color: Colors.white,
-                        size: 55,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.35),
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.55),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  right: 12,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _imageBadge('PENGUMUMAN RESMI RT 05'),
-                      _imageBadge('● MENDESAK', warning: true),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 12,
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.94),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.alarm_rounded,
-                          color: Colors.red,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            'Wajib Buka Pintu / Jendela Pukul 08.00 WIB',
-                            style: GoogleFonts.inter(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    article.title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      height: 1.4,
-                      color: textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    'Guna pencegahan siklus demam berdarah di musim penghujan, Sie Kesehatan RT 05 dan Puskesmas Kelurahan akan melaksanakan fogging massal besok pagi.',
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
-                      height: 1.6,
-                      color: muted,
-                    ),
-                  ),
-                  const Divider(height: 20),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.verified_rounded,
-                        size: 15,
-                        color: green,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          'Pengurus RW 08 & Sie Kesehatan • 2 jam lalu',
-                          style: GoogleFonts.inter(
-                            fontSize: 9,
-                            color: muted,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => _showToast(
-                          'Fitur berbagi akan tersedia pada integrasi berikutnya.',
-                        ),
-                        icon: const Icon(Icons.share_rounded, size: 17),
-                      ),
-                    ],
-                  ),
-                ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: statuses.map((item) {
+          final selected = _selectedStatus == item.$1;
+
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(item.$2),
+              selected: selected,
+              onSelected: (_) {
+                setState(() => _selectedStatus = item.$1);
+                _load();
+              },
+              selectedColor: darkGreen,
+              backgroundColor: Colors.white,
+              labelStyle: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: selected ? Colors.white : muted,
               ),
+              side: BorderSide(
+                color: selected ? darkGreen : const Color(0xFFE0E6E2),
+              ),
+              shape: const StadiumBorder(),
+              showCheckmark: false,
             ),
-          ],
-        ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -919,6 +1195,174 @@ class _BeritaPageState extends State<BeritaPage> {
     );
   }
 
+  Widget _buildFeatured(NewsArticle article) {
+    return GestureDetector(
+      onTap: () => _openDetail(article),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(color: border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                SizedBox(
+                  height: 175,
+                  width: double.infinity,
+                  child: (article.gambarUrl != null &&
+                          article.gambarUrl!.isNotEmpty)
+                      ? Image.network(
+                          article.gambarUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: darkGreen,
+                            child: const Icon(
+                              Icons.campaign_rounded,
+                              color: Colors.white,
+                              size: 55,
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: darkGreen,
+                          child: const Icon(
+                            Icons.campaign_rounded,
+                            color: Colors.white,
+                            size: 55,
+                          ),
+                        ),
+                ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.35),
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.55),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _imageBadge(_categoryLabel(article.kategori)),
+                      _imageBadge(
+                        article.statusLabel.toUpperCase(),
+                        warning: !article.isPublished,
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.alarm_rounded,
+                          color: Colors.red,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            article.konten.length > 80
+                                ? '${article.konten.substring(0, 80)}…'
+                                : article.konten,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    article.judul,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      height: 1.4,
+                      color: textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    article.konten,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      height: 1.6,
+                      color: muted,
+                    ),
+                  ),
+                  const Divider(height: 20),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 15,
+                        color: green,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          '${article.namaPenulis ?? article.authorId} • ${_relativeDate(article.createdAt)}',
+                          style: GoogleFonts.inter(
+                            fontSize: 9,
+                            color: muted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _shareArticle(article),
+                        icon: const Icon(Icons.share_rounded, size: 17),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTabs() {
     return Container(
       padding: const EdgeInsets.all(4),
@@ -929,19 +1373,22 @@ class _BeritaPageState extends State<BeritaPage> {
       ),
       child: Row(
         children: [
-          _tabButton('internal', 'Pengumuman Internal RT', '3'),
-          _tabButton('lingkungan', 'Warta Lingkungan', '5'),
+          _tabButton('internal', 'Pengumuman Internal RT'),
+          _tabButton('lingkungan', 'Warta Lingkungan'),
         ],
       ),
     );
   }
 
-  Widget _tabButton(String value, String label, String count) {
-    final selected = _selectedTab == value;
+  Widget _tabButton(String value, String label) {
+    final selected = _selectedScope == value;
 
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => _selectedTab = value),
+        onTap: () {
+          setState(() => _selectedScope = value);
+          _load();
+        },
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 3),
           decoration: BoxDecoration(
@@ -957,47 +1404,21 @@ class _BeritaPageState extends State<BeritaPage> {
                   ]
                 : null,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    fontSize: 8,
-                    fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                    color: selected ? green : muted,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 5,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: selected ? mint : const Color(0xFFE1E5E3),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  count,
-                  style: GoogleFonts.inter(
-                    fontSize: 8,
-                    fontWeight: FontWeight.w900,
-                    color: selected ? green : muted,
-                  ),
-                ),
-              ),
-            ],
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 8,
+              fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+              color: selected ? green : muted,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildArticleCard(_NewsItem article) {
+  Widget _buildArticleCard(NewsArticle article) {
     return GestureDetector(
       onTap: () => _openDetail(article),
       child: Container(
@@ -1015,10 +1436,31 @@ class _BeritaPageState extends State<BeritaPage> {
                 children: [
                   Row(
                     children: [
-                      Flexible(child: _categoryBadge(article.category)),
+                      Flexible(child: _categoryBadge(article.kategori)),
+                      if (!article.isPublished) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF2DB),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            article.statusLabel.toUpperCase(),
+                            style: GoogleFonts.inter(
+                              fontSize: 7,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFFB7791F),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(width: 5),
                       Text(
-                        article.date,
+                        _relativeDate(article.createdAt),
                         style: GoogleFonts.inter(
                           fontSize: 8,
                           color: muted,
@@ -1028,7 +1470,7 @@ class _BeritaPageState extends State<BeritaPage> {
                   ),
                   const SizedBox(height: 9),
                   Text(
-                    article.title,
+                    article.judul,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
@@ -1038,7 +1480,7 @@ class _BeritaPageState extends State<BeritaPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    article.body,
+                    article.konten,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
@@ -1050,64 +1492,35 @@ class _BeritaPageState extends State<BeritaPage> {
                   const SizedBox(height: 9),
                   Row(
                     children: [
-                      if (article.views > 0) ...[
-                        const Icon(
-                          Icons.visibility_outlined,
-                          size: 12,
-                          color: muted,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${article.views} Warga',
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 12,
+                        color: green,
+                      ),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          article.namaPenulis ?? '-',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 8,
                             color: muted,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ],
-                      if (article.comments > 0) ...[
-                        const SizedBox(width: 10),
-                        const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          size: 12,
-                          color: muted,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${article.comments} Diskusi',
-                          style: GoogleFonts.inter(
-                            fontSize: 8,
-                            color: muted,
-                          ),
-                        ),
-                      ],
-                      if (article.supports > 0) ...[
-                        const Icon(
-                          Icons.thumb_up_alt_outlined,
-                          size: 12,
-                          color: green,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${article.supports} Dukungan',
-                          style: GoogleFonts.inter(
-                            fontSize: 8,
-                            color: green,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
                 ],
               ),
             ),
-            if (article.image.isNotEmpty) ...[
+            if (article.gambarUrl != null && article.gambarUrl!.isNotEmpty) ...[
               const SizedBox(width: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: Image.network(
-                  article.image,
+                  article.gambarUrl!,
                   width: 76,
                   height: 82,
                   fit: BoxFit.cover,
@@ -1129,9 +1542,15 @@ class _BeritaPageState extends State<BeritaPage> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _messageCard({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String message,
+    bool showRetry = false,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+      padding: const EdgeInsets.fromLTRB(20, 30, 20, 24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -1139,14 +1558,10 @@ class _BeritaPageState extends State<BeritaPage> {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.article_outlined,
-            color: green,
-            size: 38,
-          ),
+          Icon(icon, color: iconColor, size: 38),
           const SizedBox(height: 10),
           Text(
-            'Berita tidak ditemukan',
+            title,
             style: GoogleFonts.plusJakartaSans(
               fontWeight: FontWeight.w800,
               color: textDark,
@@ -1154,13 +1569,23 @@ class _BeritaPageState extends State<BeritaPage> {
           ),
           const SizedBox(height: 5),
           Text(
-            'Coba ubah kata pencarian, kategori, atau tab berita.',
+            message,
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: 10,
               color: muted,
+              height: 1.5,
             ),
           ),
+          if (showRetry) ...[
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded, size: 17),
+              label: const Text('Coba Lagi'),
+              style: FilledButton.styleFrom(backgroundColor: darkGreen),
+            ),
+          ],
         ],
       ),
     );
@@ -1208,28 +1633,24 @@ class _BeritaPageState extends State<BeritaPage> {
                     color: const Color(0xFFE3F8E9),
                   ),
                 ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () => _openSubmitForm(),
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: const Text('Kirim Kabar'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: darkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                ),
               ],
-            ),
-          ),
-          const SizedBox(width: 9),
-          ElevatedButton.icon(
-            onPressed: _openSubmitForm,
-            icon: const Icon(Icons.add_rounded, size: 15),
-            label: const Text('Kirim Kabar'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: green,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 11,
-              ),
-              textStyle: GoogleFonts.inter(
-                fontSize: 9,
-                fontWeight: FontWeight.w900,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
-              ),
             ),
           ),
         ],
@@ -1239,7 +1660,15 @@ class _BeritaPageState extends State<BeritaPage> {
 
   @override
   Widget build(BuildContext context) {
-    final articles = _filteredArticles;
+    final showFeatured = !_loading &&
+        _error == null &&
+        _articles.isNotEmpty &&
+        !_isSearching &&
+        _selectedCategory == null &&
+        _selectedStatus == null;
+    final featured = showFeatured ? _articles.first : null;
+    final listArticles =
+        featured != null ? _articles.skip(1).toList() : _articles;
 
     return Scaffold(
       backgroundColor: background,
@@ -1255,19 +1684,48 @@ class _BeritaPageState extends State<BeritaPage> {
                   const SizedBox(height: 13),
                   _buildCategoryFilters(),
                   const SizedBox(height: 14),
-                  _buildFeatured(),
-                  const SizedBox(height: 17),
-                  _buildTabs(),
-                  const SizedBox(height: 13),
-                  if (articles.isEmpty)
-                    _buildEmptyState()
-                  else
-                    ...articles.map(
-                      (article) => Padding(
-                        padding: const EdgeInsets.only(bottom: 11),
-                        child: _buildArticleCard(article),
+                  if (_loading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: Center(
+                        child: CircularProgressIndicator(color: darkGreen),
                       ),
-                    ),
+                    )
+                  else if (_error != null)
+                    _messageCard(
+                      icon: Icons.error_outline_rounded,
+                      iconColor: _red,
+                      title: 'Berita belum dapat dimuat',
+                      message: _error!,
+                      showRetry: true,
+                    )
+                  else ...[
+                    if (featured != null) ...[
+                      _buildFeatured(featured),
+                      const SizedBox(height: 17),
+                    ],
+                    _buildTabs(),
+                    if (_isManager) ...[
+                      const SizedBox(height: 10),
+                      _buildStatusFilters(),
+                    ],
+                    const SizedBox(height: 13),
+                    if (listArticles.isEmpty && featured == null)
+                      _messageCard(
+                        icon: Icons.article_outlined,
+                        iconColor: green,
+                        title: 'Berita tidak ditemukan',
+                        message:
+                            'Coba ubah kata pencarian, kategori, atau cakupan berita.',
+                      )
+                    else
+                      ...listArticles.map(
+                        (article) => Padding(
+                          padding: const EdgeInsets.only(bottom: 11),
+                          child: _buildArticleCard(article),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 5),
                   _buildSubmitBanner(),
                 ],
