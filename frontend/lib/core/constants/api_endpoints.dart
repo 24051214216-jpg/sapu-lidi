@@ -1,13 +1,30 @@
+import 'package:flutter/foundation.dart';
+
 abstract final class ApiEndpoints {
   ApiEndpoints._();
 
   // Base URL backend SapuLidi.
-  // Ubah saat build/run dengan:
-  // flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/api/v1
-  static const String baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://localhost:3000/api/v1',
-  );
+  //
+  // Urutan prioritas:
+  // 1. --dart-define=API_BASE_URL=... (semua platform).
+  // 2. Android (emulator): http://10.0.2.2:3000/api/v1 — alamat khusus
+  //    emulator yang menunjuk ke localhost komputer pengembangan.
+  // 3. Web, Windows, dan platform lain: http://localhost:3000/api/v1.
+  static final String baseUrl = _resolveBaseUrl();
+
+  static String _resolveBaseUrl() {
+    const fromEnvironment = String.fromEnvironment('API_BASE_URL');
+
+    if (fromEnvironment.isNotEmpty) {
+      return fromEnvironment.replaceFirst(RegExp(r'/+$'), '');
+    }
+
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return 'http://localhost:3000/api/v1';
+    }
+
+    return 'http://10.0.2.2:3000/api/v1';
+  }
 
   // Authentication endpoints.
   static const String register = '/auth/register';
