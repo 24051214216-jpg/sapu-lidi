@@ -1,3 +1,4 @@
+import 'package:camera/camera.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -59,6 +60,10 @@ class _AttendanceCameraPageState extends State<AttendanceCameraPage> {
   Uint8List? _photoBytes;
   String? _photoName;
   EmergencyCoordinates? _coordinates;
+
+  // Kamera depan langsung di dalam aplikasi (bukan aplikasi kamera
+  // sistem yang membuka kamera belakang secara default).
+  CameraController? _cameraController;
   bool _gettingPhoto = false;
   bool _gettingLocation = false;
   bool _submitting = false;
@@ -83,14 +88,66 @@ class _AttendanceCameraPageState extends State<AttendanceCameraPage> {
     _locationFetcher =
         widget.locationFetcher ?? DeviceLocationDataSource().getCurrentLocation;
     _photoPicker = widget.photoPicker ?? _pickFromCamera;
+
+    // Pada jalur produksi, siapkan kamera depan in-app. Bila penguji
+    // menyuntikkan photoPicker, inisialisasi kamera dilewati.
+    if (widget.photoPicker == null) {
+      _initFrontCamera();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cameraController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initFrontCamera() async {
+    try {
+      final cameras = await availableCameras();
+
+      if (cameras.isEmpty) return;
+
+      CameraDescription? front;
+      for (final camera in cameras) {
+        if (camera.lensDirection == CameraLensDirection.front) {
+          front = camera;
+          break;
+        }
+      }
+
+      final controller = CameraController(
+        front ?? cameras.first,
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
+
+      await controller.initialize();
+
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      setState(() {
+        _cameraController = controller;
+      });
+    } catch (_) {
+      // Kamera in-app tidak tersedia; tombol foto akan memakai
+      // aplikasi kamera sistem sebagai fallback.
+    }
   }
 
   Future<XFile?> _pickFromCamera() {
     return ImagePicker().pickImage(
       source: ImageSource.camera,
       preferredCameraDevice: CameraDevice.front,
-      maxWidth: 1280,
-      imageQuality: 80,
+      // Resolusi dan kualitas tinggi agar wajah terekam tajam;
+      // foto selfie JPEG pada ukuran ini tetap jauh di bawah
+      // batas unggah server 5 MB.
+      maxWidth: 1920,
+      maxHeight: 1920,
+      imageQuality: 95,
     );
   }
 
@@ -103,17 +160,28 @@ class _AttendanceCameraPageState extends State<AttendanceCameraPage> {
     });
 
     try {
-      final photo = await _photoPicker();
+      XFile? photo;
+
+      final controller = _cameraController;
+      if (widget.photoPicker == null &&
+          controller != null &&
+          controller.value.isInitialized) {
+        // Jalur produksi: tangkap dari pratinjau kamera depan in-app.
+        photo = await controller.takePicture();
+      } else {
+        photo = await _photoPicker();
+      }
 
       if (!mounted || photo == null) return;
 
-      final bytes = await photo.readAsBytes();
+      final capturedPhoto = photo;
+      final bytes = await capturedPhoto.readAsBytes();
 
       if (!mounted) return;
 
       setState(() {
         _photoBytes = bytes;
-        _photoName = photo.name;
+        _photoName = capturedPhoto.name;
         _gettingPhoto = false;
       });
     } catch (_) {
@@ -462,23 +530,34 @@ class _AttendanceCameraPageState extends State<AttendanceCameraPage> {
                     clipBehavior: Clip.antiAlias,
                     child: _photoBytes != null
                         ? Image.memory(_photoBytes!, fit: BoxFit.cover)
-                        : const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.photo_camera_front_rounded,
-                                  size: 42,
-                                  color: _muted,
+                        : (_cameraController != null &&
+                                _cameraController!.value.isInitialized)
+                            ? FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox(
+                                  width: _cameraController!.value.aspectRatio *
+                                      1000,
+                                  height: 1000,
+                                  child: CameraPreview(_cameraController!),
                                 ),
-                                SizedBox(height: 8),
-                                Text(
-                                  'Belum ada foto selfie',
-                                  style: TextStyle(color: _muted),
+                              )
+                            : const Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.photo_camera_front_rounded,
+                                      size: 42,
+                                      color: _muted,
+                                    ),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      'Belum ada foto selfie',
+                                      style: TextStyle(color: _muted),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
+                              ),
                   ),
                 ),
                 const SizedBox(height: 12),
