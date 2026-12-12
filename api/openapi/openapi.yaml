@@ -621,6 +621,117 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /emergencies:
+    get:
+      tags: [SOS]
+      summary: Daftar laporan SOS
+      description: >
+        Warga hanya melihat laporan miliknya. Peran `KETUA_RT`,
+        `KOORDINATOR`, dan `PETUGAS_KEAMANAN` melihat seluruh laporan.
+        Query opsional `status` dan `limit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [MENUNGGU, DIPROSES, SELESAI] }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Daftar laporan SOS
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      sosRequests:
+                        type: array
+                        items: { $ref: '#/components/schemas/SosRequest' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [SOS]
+      summary: Mengirim laporan SOS (khusus warga)
+      description: >
+        Hanya peran `WARGA` dapat mengirim laporan. Kategori harus salah
+        satu kategori form SOS. Koordinat latitude dan longitude wajib
+        berupa angka dalam rentang yang sah; koordinat palsu atau default
+        tidak dikirim oleh aplikasi. Endpoint dibatasi 5 permintaan per
+        menit per alamat IP. Laporan tersimpan berstatus awal `MENUNGGU`;
+        aplikasi belum memiliki push notification, WhatsApp, atau SMS.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSosRequest' }
+      responses:
+        '201':
+          description: Laporan SOS disimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      sosRequest: { $ref: '#/components/schemas/SosRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /emergencies/{id}/status:
+    patch:
+      tags: [SOS]
+      summary: Mengubah status laporan SOS (Ketua RT / Petugas Keamanan)
+      description: >
+        Hanya `KETUA_RT` dan `PETUGAS_KEAMANAN` yang berwenang.
+        `KOORDINATOR` hanya memantau. Transisi yang diizinkan:
+        `MENUNGGU` ke `DIPROSES`, lalu `DIPROSES` ke `SELESAI`.
+        `SELESAI` bersifat final.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSosStatusRequest' }
+      responses:
+        '200':
+          description: Status diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      sosRequest: { $ref: '#/components/schemas/SosRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -826,6 +937,43 @@ components:
         assetNama: { type: string, nullable: true }
         assetKategori: { type: string, nullable: true }
         namaPemohon: { type: string, nullable: true }
+        noHpPemohon: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    CreateSosRequest:
+      type: object
+      required: [kategori, latitude, longitude]
+      properties:
+        kategori:
+          type: string
+          enum: [Pos Ronda, Damkar & Warga, Ambulans RW, Tim Reaksi Bencana]
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+    UpdateSosStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [MENUNGGU, DIPROSES, SELESAI]
+    SosRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        kategori:
+          type: string
+          enum: [Pos Ronda, Damkar & Warga, Ambulans RW, Tim Reaksi Bencana]
+        latitude: { type: number }
+        longitude: { type: number }
+        status:
+          type: string
+          enum: [MENUNGGU, DIPROSES, SELESAI]
+        statusLabel: { type: string }
+        isFinal: { type: boolean }
+        namaPelapor: { type: string, nullable: true }
         noHpPemohon: { type: string, nullable: true }
         blokRumah: { type: string, nullable: true }
         noRumah: { type: string, nullable: true }

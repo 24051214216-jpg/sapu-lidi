@@ -15,9 +15,10 @@ bukan rencana.
 | Buku tamu | Form, `GET/POST /guests`, `PATCH /guests/{id}/checkout` | Berjalan |
 | E-Surat | Form, `GET /letters/types`, `GET/POST /letters`, `PATCH /letters/{id}/status` | Berjalan |
 | Inventaris | Form, `GET /inventory/assets`, `GET /inventory/assets/{id}`, `GET/POST /loans`, `PATCH /loans/{id}/status` | Berjalan |
+| SOS | Form, `GET/POST /emergencies`, `PATCH /emergencies/{id}/status` | Berjalan |
 | Logout | Kembali ke onboarding dan sesi lokal dihapus | Berjalan |
 
-Modul absensi, SOS, berita, dan aspirasi masih menampilkan data
+Modul absensi, berita, dan aspirasi masih menampilkan data
 simulasi lokal. Jangan mengklaim modul tersebut sudah terhubung ke database.
 
 ## Persiapan sekali di awal
@@ -106,12 +107,24 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    bahwa status `DIAJUKAN` dapat diproses Ketua RT (setujui/menolak), dan
    setelah `DISETUJUI` boleh ditandai `DIKEMBALIKAN`; stok berubah
    sesuai status.
-8. **Registrasi (opsional, jika email siap)** - tunjukkan form registrasi dan
+8. **SOS** - dari dashboard buka tombol SOS. Pilih kategori, ketuk
+   "Ambil Lokasi GPS" (izinkan akses lokasi; bila ditolak, isi koordinat
+   manual, misalnya latitude `-7.335000` dan longitude `112.740000`),
+   lalu tahan tombol SOS selama 3 detik dan konfirmasi. Halaman status
+   menampilkan laporan tersimpan dengan status awal "Menunggu". Jelaskan
+   dengan jujur: belum ada push notification/WhatsApp/SMS, jadi laporan
+   yang tersimpan bukan jaminan petugas sudah menerima bantuan.
+   Bila waktu memungkinkan, login dengan akun demo petugas keamanan
+   (`081200000011` / `DemoSapuLidi2026!`), buka "Dashboard Petugas",
+   ketuk laporan, lalu "Tandai Sedang Diproses" dan "Tandai Selesai";
+   kembali ke akun warga dan muat ulang status untuk melihat perubahan
+   beserta waktu terakhir diubah.
+9. **Registrasi (opsional, jika email siap)** - tunjukkan form registrasi dan
    jelaskan alur OTP ke email. Jangan mendaftar dengan email yang tidak bisa
    diakses saat demo.
-9. **Sesi** - tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
+10. **Sesi** - tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
    langsung membuka dashboard tanpa login ulang.
-10. **Logout** - tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
+11. **Logout** - tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
     onboarding.
 
 ## Jika ada masalah saat demo
@@ -123,6 +136,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 | Data keuangan kosong | Seed belum dijalankan | Jalankan `seed-demo-data.sql` |
 | Buku tamu kosong | Belum ada laporan milik akun demo | Buat satu laporan tamu lewat form, lalu refresh |
 | E-surat kosong | Belum ada pengajuan milik akun demo | Ajukan satu surat lewat form, lalu buka Riwayat Pengajuan |
+| Tombol SOS tidak mengirim / "Terlalu banyak permintaan SOS" | Koordinat belum diisi, izin lokasi ditolak, atau rate limit pengiriman SOS | Ambil lokasi GPS atau isi koordinat manual yang sah; tunggu 1 menit bila terkena rate limit |
 | Error CORS di console browser | Origin tidak terdaftar | Tambahkan `http://localhost:5000` ke `CORS_ORIGIN`, restart backend |
 | `flutter run` gagal build web | Cache atau Wasm dry run | `flutter clean && flutter pub get`; build manual dengan `flutter build web --no-wasm-dry-run` |
 | OTP email tidak terkirim | Kredensial Brevo salah atau tanpa internet | Lewati bagian registrasi, fokus ke login dan keuangan |
@@ -134,7 +148,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 - [ ] `/api/health` merespons.
 - [ ] Flutter Web terbuka di port 5000.
 - [ ] Login akun demo berhasil dan saldo tampil.
-- [ ] `npm run verify:demo` di `backend/` menampilkan enam pemeriksaan OK.
+- [ ] `npm run verify:demo` di `backend/` menampilkan sembilan pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.
@@ -143,6 +157,6 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 
 Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
 end-to-end adalah autentikasi, profil, keuangan read-only, buku tamu, e-surat,
-dan inventaris. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
+inventaris, dan SOS. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
 pada tahap berikutnya. Database dan API sudah dipisahkan sehingga penambahan
 modul tidak mengubah arsitektur.

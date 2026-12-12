@@ -1,15 +1,47 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/network/dio_client.dart';
+import '../../data/datasources/device_location_datasource.dart';
+import '../../data/datasources/emergency_remote_datasource.dart';
+import '../../data/repositories/emergency_repository_impl.dart';
+import '../../domain/entities/emergency_coordinates.dart';
+import '../../domain/repositories/emergency_repository.dart';
+import '../../domain/usecases/submit_emergency_report.dart';
 import 'dispatch_status_page.dart';
+import 'responder_dashboard_page.dart';
 
 class SosPage extends StatefulWidget {
-  const SosPage({super.key});
+  const SosPage({
+    super.key,
+    this.user = const {},
+    this.repository,
+    this.locationFetcher,
+  });
+
+  final Map<String, dynamic> user;
+
+  /// Dapat diisi saat pengujian agar halaman tidak memanggil jaringan.
+  final EmergencyRepository? repository;
+
+  /// Dapat diisi saat pengujian untuk mengganti GPS perangkat.
+  final LocationFetcher? locationFetcher;
 
   @override
   State<SosPage> createState() => _SosPageState();
+}
+
+class _Category {
+  const _Category(this.title, this.description, this.icon, this.color);
+
+  final String title;
+  final String description;
+  final IconData icon;
+  final Color color;
 }
 
 class _SosPageState extends State<SosPage> {
@@ -19,27 +51,163 @@ class _SosPageState extends State<SosPage> {
   static const Color _background = Color(0xFFF4FBF6);
   static const Color _text = Color(0xFF17251C);
   static const Color _muted = Color(0xFF718078);
+  static const Color _border = Color(0xFFDFEEE4);
+
+  static const List<_Category> _categories = [
+    _Category(
+      'Pos Ronda',
+      'Gangguan keamanan, pencurian, dan kamtibmas.',
+      Icons.security_rounded,
+      Color(0xFF2676C9),
+    ),
+    _Category(
+      'Damkar & Warga',
+      'Kebakaran, asap, kebocoran gas, dan sejenisnya.',
+      Icons.local_fire_department_rounded,
+      Color(0xFFC62828),
+    ),
+    _Category(
+      'Ambulans RW',
+      'Keadaan darurat medis dan kebutuhan ambulans.',
+      Icons.medical_services_rounded,
+      Color(0xFF168B68),
+    ),
+    _Category(
+      'Tim Reaksi Bencana',
+      'Pohon roboh, kabel putus, dan genangan.',
+      Icons.flood_rounded,
+      Color(0xFFB7791F),
+    ),
+  ];
 
   Timer? _holdTimer;
   bool _isHolding = false;
-  // ignore: unused_field
-  bool _holdCompleted = false;
   int _remainingSeconds = 3;
+  int _selectedCategoryIndex = 0;
+
+  late final EmergencyRepository _repository;
+  late final LocationFetcher _locationFetcher;
+
+  final TextEditingController _latitudeController = TextEditingController();
+  final TextEditingController _longitudeController = TextEditingController();
+
+  bool _gettingLocation = false;
+  bool _submitting = false;
+  String? _locationError;
+  String? _coordinateError;
+  String? _locationSource;
+
+  String get _role => widget.user['role']?.toString() ?? 'WARGA';
+
+  bool get _canSubmit => _role == 'WARGA';
+
+  bool get _isStaffViewer =>
+      ['KETUA_RT', 'KOORDINATOR', 'PETUGAS_KEAMANAN'].contains(_role);
+
+  String get _selectedCategory => _categories[_selectedCategoryIndex].title;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ??
+        EmergencyRepositoryImpl(
+          EmergencyRemoteDataSource(DioClient.create()),
+        );
+    _locationFetcher =
+        widget.locationFetcher ?? DeviceLocationDataSource().getCurrentLocation;
+  }
 
   @override
   void dispose() {
     _holdTimer?.cancel();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
     super.dispose();
   }
 
+  Future<void> _loadLocation() async {
+    if (_gettingLocation || _submitting) return;
+
+    setState(() {
+      _gettingLocation = true;
+      _locationError = null;
+      _coordinateError = null;
+    });
+
+    try {
+      final coordinates = await _locationFetcher();
+
+      if (!mounted) return;
+
+      setState(() {
+        _latitudeController.text = coordinates.latitude.toStringAsFixed(6);
+        _longitudeController.text = coordinates.longitude.toStringAsFixed(6);
+        _locationSource = 'GPS perangkat';
+        _gettingLocation = false;
+      });
+    } on LocationException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _locationError = error.message;
+        _gettingLocation = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _locationError = 'Lokasi perangkat tidak tersedia saat ini. '
+            'Isi koordinat secara manual.';
+        _gettingLocation = false;
+      });
+    }
+  }
+
+  ({double latitude, double longitude})? _readManualCoordinates() {
+    final latitudeText = _latitudeController.text.trim().replaceAll(',', '.');
+    final longitudeText = _longitudeController.text.trim().replaceAll(',', '.');
+    final latitude = double.tryParse(latitudeText);
+    final longitude = double.tryParse(longitudeText);
+
+    if (latitude == null ||
+        longitude == null ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180) {
+      setState(() {
+        _coordinateError =
+            'Koordinat belum lengkap atau di luar rentang yang sah. '
+            'Latitude harus -90 sampai 90 dan longitude -180 sampai 180.';
+      });
+      return null;
+    }
+
+    setState(() {
+      _coordinateError = null;
+    });
+
+    return (latitude: latitude, longitude: longitude);
+  }
+
   void _startHold() {
-    if (_isHolding) return;
+    if (_isHolding || _submitting || _gettingLocation) return;
+
+    if (!_canSubmit) {
+      _showMessage(
+        'Akun pengurus tidak dapat mengirim SOS. '
+        'Gunakan Dashboard Petugas untuk memantau laporan.',
+        isError: true,
+      );
+      return;
+    }
 
     _holdTimer?.cancel();
 
     setState(() {
       _isHolding = true;
-      _holdCompleted = false;
       _remainingSeconds = 3;
     });
 
@@ -55,7 +223,6 @@ class _SosPageState extends State<SosPage> {
         setState(() {
           _remainingSeconds = 0;
           _isHolding = false;
-          _holdCompleted = true;
         });
 
         _showActivationConfirmation();
@@ -74,12 +241,24 @@ class _SosPageState extends State<SosPage> {
 
     setState(() {
       _isHolding = false;
-      _holdCompleted = false;
       _remainingSeconds = 3;
     });
   }
 
   Future<void> _showActivationConfirmation() async {
+    final coordinates = _readManualCoordinates();
+
+    if (coordinates == null) {
+      _showMessage(
+        'Lengkapi lokasi laporan terlebih dahulu.',
+        isError: true,
+      );
+      setState(() {
+        _remainingSeconds = 3;
+      });
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -97,9 +276,13 @@ class _SosPageState extends State<SosPage> {
             ),
           ),
           content: Text(
-            'Pastikan kamu benar-benar membutuhkan bantuan darurat. '
-            'Aktivasi ini akan membuka simulasi status penanganan '
-            'darurat di aplikasi.',
+            'Kirim laporan kategori "$_selectedCategory" '
+            'pada koordinat (${coordinates.latitude.toStringAsFixed(5)}, '
+            '${coordinates.longitude.toStringAsFixed(5)})?\n\n'
+            'Laporan akan disimpan ke server dengan status awal '
+            '"Menunggu". Aplikasi saat ini belum memiliki push '
+            'notification, sehingga kiriman ini bukan jaminan '
+            'petugas telah menerima bantuan.',
             style: GoogleFonts.inter(
               fontSize: 12,
               height: 1.6,
@@ -116,7 +299,7 @@ class _SosPageState extends State<SosPage> {
                 backgroundColor: _red,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Ya, aktifkan SOS'),
+              child: const Text('Ya, kirim SOS'),
             ),
           ],
         );
@@ -126,17 +309,119 @@ class _SosPageState extends State<SosPage> {
     if (!mounted) return;
 
     if (confirmed == true) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const DispatchStatusPage(),
-        ),
-      );
+      await _submit(coordinates);
     } else {
       setState(() {
-        _holdCompleted = false;
         _remainingSeconds = 3;
       });
     }
+  }
+
+  Future<void> _submit(
+    ({double latitude, double longitude}) coordinates,
+  ) async {
+    if (_submitting) return;
+
+    setState(() {
+      _submitting = true;
+    });
+
+    try {
+      final report = await SubmitEmergencyReport(_repository).call(
+        kategori: _selectedCategory,
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _submitting = false;
+        _remainingSeconds = 3;
+      });
+
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => DispatchStatusPage(
+            user: widget.user,
+            repository: _repository,
+            initialReport: report,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _submitting = false;
+        _remainingSeconds = 3;
+      });
+
+      _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      final data = error.response?.data;
+      final serverMessage = data is Map ? data['message']?.toString() : null;
+
+      if (statusCode == 401) {
+        return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+      }
+
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
+
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError) {
+        return 'Tidak dapat terhubung ke server SapuLidi. '
+            'Periksa jaringan lalu coba lagi.';
+      }
+    }
+
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+
+    if (message.isNotEmpty && message != 'Exception') {
+      return message;
+    }
+
+    return 'Laporan SOS belum dapat dikirim. Silakan coba lagi.';
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? _red : _greenDark,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _openMyReports() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DispatchStatusPage(
+          user: widget.user,
+          repository: _repository,
+        ),
+      ),
+    );
+  }
+
+  void _openResponderDashboard() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ResponderDashboardPage(
+          user: widget.user,
+          repository: _repository,
+        ),
+      ),
+    );
   }
 
   Widget _sectionTitle(String title, {String? subtitle}) {
@@ -166,60 +451,68 @@ class _SosPageState extends State<SosPage> {
     );
   }
 
-  Widget _emergencyCategory({
-    required IconData icon,
-    required String title,
-    required String description,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFDFEEE4)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 43,
-            height: 43,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(13),
+  Widget _emergencyCategory(_Category category, int index) {
+    final selected = _selectedCategoryIndex == index;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(15),
+      onTap: _submitting
+          ? null
+          : () => setState(() => _selectedCategoryIndex = index),
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(
+            color: selected ? category.color : _border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 43,
+              height: 43,
+              decoration: BoxDecoration(
+                color: category.color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(category.icon, color: category.color, size: 22),
             ),
-            child: Icon(icon, color: color, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: _text,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    category.title,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: _text,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    height: 1.4,
-                    color: _muted,
+                  const SizedBox(height: 4),
+                  Text(
+                    category.description,
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      height: 1.4,
+                      color: _muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Icon(
-            Icons.chevron_right_rounded,
-            color: _muted,
-          ),
-        ],
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.chevron_right_rounded,
+              color: selected ? category.color : _muted,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -235,7 +528,7 @@ class _SosPageState extends State<SosPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFDFEEE4)),
+        border: Border.all(color: _border),
       ),
       child: Row(
         children: [
@@ -264,6 +557,150 @@ class _SosPageState extends State<SosPage> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _coordinateDecoration(String label, String hint) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: const Color(0xFFF7FAF8),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: _green),
+      ),
+    );
+  }
+
+  Widget _locationSection() {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle(
+            'Lokasi Laporan',
+            subtitle: 'Ambil lokasi dari GPS perangkat, atau isi koordinat '
+                'secara manual bila izin/location tidak tersedia.',
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _gettingLocation || _submitting ? null : _loadLocation,
+              icon: _gettingLocation
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.my_location_rounded, size: 18),
+              label: Text(
+                _gettingLocation ? 'Mengambil lokasi...' : 'Ambil Lokasi GPS',
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: _greenDark,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              ),
+            ),
+          ),
+          if (_locationSource != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Sumber lokasi: $_locationSource',
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: _green,
+              ),
+            ),
+          ],
+          if (_locationError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _locationError!,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                height: 1.5,
+                color: _red,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _latitudeController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'[0-9.\-]'),
+                    ),
+                  ],
+                  decoration: _coordinateDecoration(
+                    'Latitude',
+                    'Contoh: -7.335000',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _longitudeController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'[0-9.\-]'),
+                    ),
+                  ],
+                  decoration: _coordinateDecoration(
+                    'Longitude',
+                    'Contoh: 112.740000',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_coordinateError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _coordinateError!,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                height: 1.5,
+                color: _red,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -331,8 +768,8 @@ class _SosPageState extends State<SosPage> {
                 ),
                 const SizedBox(height: 7),
                 Text(
-                  'Gunakan tombol darurat untuk membuka alur '
-                  'pelaporan keadaan darurat lingkungan.',
+                  'Gunakan tombol darurat untuk mengirim laporan '
+                  'keadaan darurat lingkungan ke server.',
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     height: 1.6,
@@ -371,12 +808,14 @@ class _SosPageState extends State<SosPage> {
             ),
           ),
           const SizedBox(height: 17),
+          _locationSection(),
+          const SizedBox(height: 17),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFDFEEE4)),
+              border: Border.all(color: _border),
             ),
             child: Column(
               children: [
@@ -426,7 +865,11 @@ class _SosPageState extends State<SosPage> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            _isHolding ? 'TAHAN $_remainingSeconds' : 'DARURAT',
+                            _submitting
+                                ? 'MENGIRIM...'
+                                : _isHolding
+                                    ? 'TAHAN $_remainingSeconds'
+                                    : 'DARURAT',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               fontWeight: FontWeight.w900,
@@ -441,9 +884,11 @@ class _SosPageState extends State<SosPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  _isHolding
-                      ? 'Tahan terus sampai hitungan selesai'
-                      : 'Tekan dan tahan selama 3 detik',
+                  _submitting
+                      ? 'Laporan sedang dikirim ke server...'
+                      : _isHolding
+                          ? 'Tahan terus sampai hitungan selesai'
+                          : 'Tekan dan tahan selama 3 detik',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
                     fontSize: 11,
@@ -466,35 +911,51 @@ class _SosPageState extends State<SosPage> {
           const SizedBox(height: 19),
           _sectionTitle(
             'Pusat Bantuan Darurat',
-            subtitle: 'Pilih kategori bantuan sesuai kondisi darurat.',
+            subtitle: 'Pilih kategori bantuan sesuai kondisi darurat, '
+                'lalu tahan tombol SOS.',
           ),
           const SizedBox(height: 11),
-          _emergencyCategory(
-            icon: Icons.security_rounded,
-            title: 'Pos Ronda',
-            description: 'Gangguan keamanan, pencurian, dan kamtibmas.',
-            color: const Color(0xFF2676C9),
-          ),
-          const SizedBox(height: 9),
-          _emergencyCategory(
-            icon: Icons.local_fire_department_rounded,
-            title: 'Damkar & Warga',
-            description: 'Kebakaran, asap, kebocoran gas, dan sejenisnya.',
-            color: _red,
-          ),
-          const SizedBox(height: 9),
-          _emergencyCategory(
-            icon: Icons.medical_services_rounded,
-            title: 'Ambulans RW',
-            description: 'Keadaan darurat medis dan kebutuhan ambulans.',
-            color: const Color(0xFF168B68),
-          ),
-          const SizedBox(height: 9),
-          _emergencyCategory(
-            icon: Icons.flood_rounded,
-            title: 'Tim Reaksi Bencana',
-            description: 'Pohon roboh, kabel putus, dan genangan.',
-            color: const Color(0xFFB7791F),
+          for (var i = 0; i < _categories.length; i++) ...[
+            _emergencyCategory(_categories[i], i),
+            if (i != _categories.length - 1) const SizedBox(height: 9),
+          ],
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _submitting ? null : _openMyReports,
+                  icon: const Icon(Icons.receipt_long_rounded, size: 17),
+                  label:
+                      Text(_isStaffViewer ? 'Laporan Masuk' : 'Laporan Saya'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _greenDark,
+                    side: const BorderSide(color: _green),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                ),
+              ),
+              if (_isStaffViewer) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _submitting ? null : _openResponderDashboard,
+                    icon: const Icon(Icons.shield_rounded, size: 17),
+                    label: const Text('Dashboard Petugas'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _greenDark,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 20),
           _sectionTitle(
@@ -543,8 +1004,10 @@ class _SosPageState extends State<SosPage> {
                 Expanded(
                   child: Text(
                     'Jangan gunakan fitur darurat untuk uji coba tanpa '
-                    'kebutuhan. Pada versi ini, aktivasi hanya simulasi '
-                    'dan belum mengirim laporan kepada petugas.',
+                    'kebutuhan. Laporan disimpan ke server dengan status '
+                    'awal Menunggu; aplikasi belum memiliki push '
+                    'notification, WhatsApp, atau SMS untuk memberi tahu '
+                    'petugas secara otomatis.',
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       height: 1.5,

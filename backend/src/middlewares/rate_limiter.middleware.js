@@ -44,3 +44,16 @@ export const passwordResetLimiter = rateLimit({
     message: 'Percobaan reset password terlalu banyak. Silakan coba kembali nanti.',
   },
 });
+
+// Batas permintaan laporan SOS untuk mencegah laporan ganda akibat
+// double click.
+export const sosCreateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Terlalu banyak permintaan SOS. Silakan coba lagi nanti.',
+  },
+});

@@ -45,6 +45,63 @@ VALUES (
 )
 ON CONFLICT DO NOTHING;
 
+-- Akun demo pengurus/petugas (password sama dengan akun demo warga).
+-- Dipakai untuk mendemonstrasikan alur status SOS dan peminjaman.
+INSERT INTO public."User" (
+  id, nama, "noHp", email, password, role, status,
+  "blokRumah", "noRumah", rt, rw, "emailVerifiedAt", "createdAt", "updatedAt"
+)
+VALUES
+  (
+    '11111111-1111-4111-8111-111111111112',
+    'Ketua RT (Demo)',
+    '081200000010',
+    'ketua.demo@example.com',
+    '$2b$12$awWT.rplC.e8OrmNUyAbfuWJbQVAOKj1CMvTfIoTrZg6H7GjiM7Q6',
+    'KETUA_RT',
+    'AKTIF',
+    'A',
+    '2',
+    '05',
+    '08',
+    NOW(),
+    NOW() - INTERVAL '90 days',
+    NOW()
+  ),
+  (
+    '11111111-1111-4111-8111-111111111113',
+    'Petugas Keamanan (Demo)',
+    '081200000011',
+    'petugas.demo@example.com',
+    '$2b$12$awWT.rplC.e8OrmNUyAbfuWJbQVAOKj1CMvTfIoTrZg6H7GjiM7Q6',
+    'PETUGAS_KEAMANAN',
+    'AKTIF',
+    'A',
+    '3',
+    '05',
+    '08',
+    NOW(),
+    NOW() - INTERVAL '90 days',
+    NOW()
+  ),
+  (
+    '11111111-1111-4111-8111-111111111114',
+    'Koordinator (Demo)',
+    '081200000012',
+    'koordinator.demo@example.com',
+    '$2b$12$awWT.rplC.e8OrmNUyAbfuWJbQVAOKj1CMvTfIoTrZg6H7GjiM7Q6',
+    'KOORDINATOR',
+    'AKTIF',
+    'A',
+    '4',
+    '05',
+    '08',
+    NOW(),
+    NOW() - INTERVAL '90 days',
+    NOW()
+  )
+ON CONFLICT DO NOTHING;
+
 -- ----------------------------------------------------------------------------
 -- 2. Kas RT (CashLedger)
 -- tipe: MASUK untuk penerimaan, KELUAR untuk pengeluaran.

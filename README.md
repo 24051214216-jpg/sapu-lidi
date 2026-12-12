@@ -24,7 +24,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
 | Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
-| Inventaris, absensi, SOS, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
+| Absensi, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
 | Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
@@ -133,6 +133,9 @@ Base URL: `/api/v1`.
 | GET | `/loans` | Bearer | Riwayat peminjaman sesuai peran |
 | POST | `/loans` | Bearer (WARGA) | Mengajukan peminjaman aset |
 | PATCH | `/loans/{id}/status` | Bearer (KETUA_RT) | Memproses persetujuan/pengembalian |
+| GET | `/emergencies` | Bearer | Laporan SOS sesuai peran |
+| POST | `/emergencies` | Bearer (WARGA) | Mengirim laporan SOS (rate limit 5/menit/IP) |
+| PATCH | `/emergencies/{id}/status` | Bearer (KETUA_RT/PETUGAS_KEAMANAN) | Memproses/menyelesaikan laporan SOS |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 
@@ -160,8 +163,11 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 
 ## Batasan yang diketahui
 
-- Modul bisnis selain autentikasi, keuangan read-only, buku tamu, dan e-surat
-  belum punya API.
+- Modul bisnis selain autentikasi, keuangan read-only, buku tamu, e-surat,
+  inventaris, dan SOS belum punya API.
+- SOS belum memiliki push notification, WhatsApp, atau SMS. Laporan yang
+  tersimpan hanya tercatat di server dan dapat dipantau pada dashboard
+  petugas; bukan layanan tanggap darurat real-time.
 - E-Surat belum menerbitkan nomor surat resmi, PDF, QR Code, atau tanda tangan
   digital; perubahan status dilakukan Ketua RT.
 - Belum ada refresh token, endpoint logout server, atau mekanisme pencabutan token.

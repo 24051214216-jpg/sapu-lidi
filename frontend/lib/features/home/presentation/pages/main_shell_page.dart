@@ -276,7 +276,7 @@ class _MainShellPageState extends State<MainShellPage> {
   void _openSosPage() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const SosPage(),
+        builder: (_) => SosPage(user: _user),
       ),
     );
   }

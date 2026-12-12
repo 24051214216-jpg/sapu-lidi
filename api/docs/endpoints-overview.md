@@ -174,11 +174,69 @@ Aturan bisnis dan validasi:
 - Tidak ada kolom lokasi, keterangan tambahan, denda, atau alur persetujuan
   berjenjang di skema; fitur tersebut tidak diklaim tersedia.
 
+## SOS / Emergency
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/emergencies` | - (query `status`, `limit` opsional) | Bearer | Warga: laporan miliknya. `KETUA_RT`/`KOORDINATOR`/`PETUGAS_KEAMANAN`: seluruh laporan |
+| POST | `/emergencies` | `kategori`, `latitude`, `longitude` | Bearer (WARGA) | Menyimpan laporan baru, status awal `MENUNGGU`. Rate limit 5/menit/IP |
+| PATCH | `/emergencies/{id}/status` | `status` | Bearer (KETUA_RT/PETUGAS_KEAMANAN) | Mengubah status sesuai transisi yang diizinkan |
+
+Aturan bisnis dan validasi:
+
+- `kategori` harus salah satu pilihan form SOS: `Pos Ronda`,
+  `Damkar & Warga`, `Ambulans RW`, `Tim Reaksi Bencana`.
+- `latitude` dan `longitude` wajib berupa angka finite dalam rentang
+  -90..90 dan -180..180. Aplikasi mengambil koordinat dari GPS perangkat
+  (plugin geolocator) atau input manual pengguna; koordinat palsu/default
+  tidak pernah dikirim.
+- Hanya `WARGA` yang dapat mengirim laporan. Warga hanya melihat
+  laporannya sendiri.
+- `KETUA_RT` dan `PETUGAS_KEAMANAN` dapat melihat seluruh laporan dan
+  mengubah status. `KOORDINATOR` hanya memantau (tidak dapat mengubah
+  status). Peran lain hanya melihat laporannya sendiri bila ada.
+- Transisi: `MENUNGGU` -> `DIPROSES`; `DIPROSES` -> `SELESAI`.
+  `SELESAI` bersifat final. Transisi lain atau status yang sama -> 409.
+- `updatedAt` pada respons menunjukkan waktu perubahan status terakhir.
+- **Batasan jujur:** belum ada push notification, WhatsApp, atau SMS.
+  Tersimpan di server berarti laporan tercatat dan dapat dilihat petugas
+  pada dashboard; bukan jaminan petugas telah menerima/menanggapi secara
+  real-time.
+- Tabel `public."SosRequest"` hanya menyimpan `kategori`, `latitude`,
+  `longitude`, `status`, `userId`, dan timestamp. Tidak ada kolom
+  deskripsi, lampiran, petugas penanggung jawab, riwayat tindakan,
+  atau status batal; fitur tersebut tidak diklaim tersedia.
+
+Contoh response (diringkas):
+
+```json
+{
+  "success": true,
+  "message": "Laporan SOS berhasil disimpan.",
+  "data": {
+    "sosRequest": {
+      "id": "91111111-1111-4111-8111-111111111901",
+      "kategori": "Pos Ronda",
+      "latitude": -7.335,
+      "longitude": 112.74,
+      "status": "MENUNGGU",
+      "statusLabel": "Menunggu",
+      "isFinal": false,
+      "namaPelapor": "Budi Santoso (Demo)",
+      "blokRumah": "A",
+      "noRumah": "1",
+      "createdAt": "2026-12-12T08:00:00.000Z",
+      "updatedAt": "2026-12-12T08:00:00.000Z"
+    }
+  }
+}
+```
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (absensi, agenda, berita, SOS, notifikasi, admin)
+Endpoint modul lain (absensi, agenda, berita, notifikasi, admin)
 **belum tersedia**.

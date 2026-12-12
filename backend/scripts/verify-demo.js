@@ -11,6 +11,7 @@
  * 5. daftar buku tamu,
  * 6. katalog dan riwayat e-surat.
  * 7. katalog inventaris dan riwayat peminjaman.
+ * 8. daftar laporan SOS.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -176,6 +177,21 @@ async function run() {
     Array.isArray(loanList)
       ? `${loanList.length} permohonan`
       : loans.body?.message,
+  );
+
+  const emergencies = await requestJson('/api/v1/emergencies', {
+    headers: authHeaders,
+  });
+  const emergencyList = emergencies.body?.data?.sosRequests;
+
+  record(
+    'Daftar laporan SOS',
+    emergencies.response.ok &&
+      emergencies.body?.success === true &&
+      Array.isArray(emergencyList),
+    Array.isArray(emergencyList)
+      ? `${emergencyList.length} laporan`
+      : emergencies.body?.message,
   );
 }
 

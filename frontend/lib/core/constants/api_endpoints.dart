@@ -29,6 +29,9 @@ abstract final class ApiEndpoints {
   // Inventaris.
   static const String inventoryAssets = '/inventory/assets';
   static const String loans = '/loans';
+
+  // Laporan SOS.
+  static const String emergencies = '/emergencies';
   // Health check.
   static const String health = '/health';
 }
