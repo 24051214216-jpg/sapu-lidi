@@ -566,6 +566,27 @@ class _BeritaPageState extends State<BeritaPage> {
       ),
       child: Row(
         children: [
+          if (Navigator.of(context).canPop()) ...[
+            InkWell(
+              onTap: () => Navigator.pop(context),
+              borderRadius: BorderRadius.circular(30),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: mint,
+                  border: Border.all(color: border),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: const Icon(
+                  Icons.arrow_back_rounded,
+                  size: 19,
+                  color: textDark,
+                ),
+              ),
+            ),
+            const SizedBox(width: 11),
+          ],
           Container(
             width: 39,
             height: 39,
