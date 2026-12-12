@@ -247,13 +247,7 @@ class _MainShellPageState extends State<MainShellPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => AspirasiPage(
-          onSos: _openSosPage,
-          onNavigateRoot: (index) {
-            Navigator.pop(context);
-            _navigateTo(index);
-          },
-        ),
+        builder: (_) => const AspirasiPage(),
       ),
     );
   }
@@ -262,7 +256,12 @@ class _MainShellPageState extends State<MainShellPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const BeritaPage(),
+        builder: (_) => BeritaPage(
+          onOpenProfile: () {
+            Navigator.of(context).pop();
+            _navigateTo(4);
+          },
+        ),
       ),
     );
   }

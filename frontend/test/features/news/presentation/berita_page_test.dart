@@ -47,6 +47,54 @@ void main() {
     expect(find.text('Berita & Pengumuman'), findsNothing);
   });
 
+  testWidgets('lonceng menampilkan pesan jujur tanpa angka karangan',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: BeritaPage(),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.notifications_none_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(
+      find.text('Notifikasi belum tersedia pada tahap ini.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('pengumuman baru dari pengurus'), findsNothing);
+  });
+
+  testWidgets('avatar header menjalankan callback profil', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var opened = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BeritaPage(
+          onOpenProfile: () => opened = true,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.person_rounded));
+    await tester.pump();
+
+    expect(opened, isTrue);
+  });
+
   testWidgets('tanpa route sebelumnya tombol kembali tidak ditampilkan',
       (tester) async {
     tester.view.physicalSize = const Size(900, 2400);

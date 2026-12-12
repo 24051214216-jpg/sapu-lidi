@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../agenda/presentation/pages/agenda_list_page.dart';
+import '../../../aspiration/presentation/pages/aspirasi_page.dart';
+import '../../../e_letter/presentation/pages/letter_request_page.dart';
 import '../../../finance/data/models/finance_summary_model.dart';
+import '../../../guest_book/presentation/pages/guest_book_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -98,7 +101,7 @@ class HomePage extends StatelessWidget {
                   onTrailingTap: () => onNavigate(3),
                 ),
                 const SizedBox(height: 14),
-                _buildServices(),
+                _buildServices(context),
                 const SizedBox(height: 25),
                 _buildSectionTitle(
                   'Warta Terkini',
@@ -770,31 +773,43 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildServices() {
+  Widget _buildServices(BuildContext context) {
     final services = [
       _ServiceItem(
         icon: Icons.description_outlined,
         title: 'E-Surat',
         color: const Color(0xFFE8F3EB),
-        onTap: () => onNavigate(3),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => LetterRequestPage(user: user),
+          ),
+        ),
       ),
       _ServiceItem(
         icon: Icons.handyman_outlined,
         title: 'Pinjam Alat',
         color: const Color(0xFFFFF1E5),
-        onTap: () => onNavigate(3),
+        onTap: () => onNavigate(2),
       ),
       _ServiceItem(
         icon: Icons.person_search_outlined,
         title: 'Lapor Tamu',
         color: const Color(0xFFEAEFFF),
-        onTap: () => onNavigate(3),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => GuestBookPage(user: user),
+          ),
+        ),
       ),
       _ServiceItem(
         icon: Icons.forum_outlined,
         title: 'Aspirasi',
         color: const Color(0xFFFFF4DC),
-        onTap: () => onNavigate(3),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const AspirasiPage(),
+          ),
+        ),
       ),
     ];
 

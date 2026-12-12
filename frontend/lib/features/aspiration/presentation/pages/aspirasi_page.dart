@@ -3,14 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AspirasiPage extends StatefulWidget {
-  const AspirasiPage({
-    super.key,
-    this.onNavigateRoot,
-    this.onSos,
-  });
-
-  final ValueChanged<int>? onNavigateRoot;
-  final VoidCallback? onSos;
+  const AspirasiPage({super.key});
 
   @override
   State<AspirasiPage> createState() => _AspirasiPageState();
@@ -1669,124 +1662,6 @@ class _AspirasiPageState extends State<AspirasiPage> {
     );
   }
 
-  Widget _buildBottomNavigation() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: Color(0xFFDCECE1)),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 65,
-          child: Row(
-            children: [
-              _bottomItem(
-                icon: Icons.home_outlined,
-                label: 'Beranda',
-                onTap: () => widget.onNavigateRoot?.call(0),
-              ),
-              _bottomItem(
-                icon: Icons.account_balance_wallet_outlined,
-                label: 'Keuangan',
-                onTap: () => widget.onNavigateRoot?.call(1),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: widget.onSos,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 43,
-                        height: 43,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFC62828),
-                          borderRadius: BorderRadius.circular(15),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.red.withValues(alpha: 0.18),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.sos_rounded,
-                          color: Colors.white,
-                          size: 25,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              _bottomItem(
-                icon: Icons.inventory_2_outlined,
-                label: 'Inventaris',
-                onTap: () => widget.onNavigateRoot?.call(2),
-              ),
-              _bottomItem(
-                icon: Icons.forum_rounded,
-                label: 'Komunitas',
-                active: true,
-                onTap: () {},
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bottomItem({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool active = false,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 31,
-              height: 30,
-              decoration: BoxDecoration(
-                color: active ? _mint : Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: 19,
-                color: active ? _green : _muted,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 8,
-                fontWeight: active ? FontWeight.w900 : FontWeight.w600,
-                color: active ? _green : _muted,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final items = _filteredAspirations;
@@ -1827,7 +1702,6 @@ class _AspirasiPageState extends State<AspirasiPage> {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
     );
   }
 }

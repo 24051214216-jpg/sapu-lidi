@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class BeritaPage extends StatefulWidget {
-  const BeritaPage({super.key});
+  const BeritaPage({super.key, this.onOpenProfile});
+
+  /// Dipanggil saat avatar header diketuk (mis. menuju tab Profil).
+  final VoidCallback? onOpenProfile;
 
   @override
   State<BeritaPage> createState() => _BeritaPageState();
@@ -633,21 +636,31 @@ class _BeritaPageState extends State<BeritaPage> {
           ),
           IconButton(
             onPressed: () {
-              _showToast('Ada 2 pengumuman baru dari pengurus RT 05.');
+              _showToast('Notifikasi belum tersedia pada tahap ini.');
             },
             icon: const Icon(Icons.notifications_none_rounded),
           ),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: darkGreen,
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: const Icon(
-              Icons.person_rounded,
-              color: Colors.white,
-              size: 20,
+          InkWell(
+            onTap: () {
+              if (widget.onOpenProfile != null) {
+                widget.onOpenProfile!.call();
+              } else {
+                Navigator.pop(context);
+              }
+            },
+            borderRadius: BorderRadius.circular(50),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: darkGreen,
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: const Icon(
+                Icons.person_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
           ),
         ],
