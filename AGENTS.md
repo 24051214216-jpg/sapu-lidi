@@ -280,93 +280,83 @@ User
 AuthOtp
 _prisma_migrations
 Backend yang lebih baru pernah menggunakan pg secara langsung, walaupun tabel _prisma_migrations masih ada. Jangan menganggap Prisma aktif tanpa bukti dari kode saat ini.
-5.6. Visi produk: SapuLidi Community Rewards
-Latar belakang inovasi
-SapuLidi tidak hanya dikembangkan untuk mendigitalisasi pelayanan administrasi dan keamanan lingkungan RT/RW. Salah satu tujuan utama produk adalah meningkatkan partisipasi masyarakat dalam kegiatan lingkungan, khususnya kerja bakti dan gotong royong.
+5.6. SapuLidi Community Rewards — aturan bisnis yang telah disepakati
 
-Masalah yang menjadi latar belakang inovasi:
-- Partisipasi warga dalam kegiatan kerja bakti masih rendah.
-- Sebagian warga merasa waktu, tenaga, dan kontribusinya belum memperoleh apresiasi yang sepadan.
-- Belum terdapat sistem digital yang mencatat dan menghargai kontribusi warga secara transparan.
-- Kegiatan lingkungan perlu dibuat lebih menarik dan memberi manfaat nyata bagi masyarakat dari berbagai usia dan kemampuan.
-Visi inovasi
-Mengembangkan SapuLidi menjadi Digital Community & Participation Platform yang tidak hanya menyediakan layanan digital, tetapi juga mendorong budaya partisipasi, kepedulian, dan gotong royong melalui sistem apresiasi kontribusi warga.
-Konsep Community Rewards
-Community Rewards adalah sistem penghargaan berbasis kontribusi. Warga dapat memperoleh poin dan badge setelah mengikuti serta berkontribusi dalam kegiatan lingkungan yang telah diverifikasi. Poin yang terkumpul kelak dapat ditukarkan dengan reward bermanfaat untuk kebutuhan sehari-hari.
+Status dan sumber kebenaran
+Bagian ini mencatat keputusan bisnis yang telah disepakati pemilik proyek. Rincian operasional yang belum diputuskan ditandai sebagai BELUM DITETAPKAN dan tidak boleh ditebak oleh AI Agent. Dokumen `docs/rewards-business-rules.md` menjadi spesifikasi bisnis terperinci dan harus konsisten dengan bagian ini. Jika terdapat perbedaan, hentikan implementasi yang terdampak dan minta keputusan pemilik proyek; jangan memilih salah satu secara sepihak.
 
-Contoh reward yang dapat dipertimbangkan:
-- Beras.
-- Minyak goreng.
-- Gula dan kebutuhan pokok lain.
-- Jajanan.
-- Paket makanan bergizi.
-- Merchandise atau bentuk apresiasi lain yang disepakati pengurus.
-Katalog, nilai poin, stok, sumber pendanaan, dan ketentuan penukaran belum ditetapkan. Hal tersebut harus dirancang dan disetujui pemilik proyek/pengurus sebelum implementasi.
-Komponen yang direncanakan
-A. Individual Contribution Points
+Tujuan
+Community Rewards bertujuan mendorong partisipasi warga dalam kegiatan gotong royong fisik di lingkungan RT/RW dan memberi apresiasi yang transparan atas kontribusi yang benar-benar dilakukan.
 
-Poin diberikan berdasarkan kontribusi yang sudah diverifikasi. Penilaian dapat mempertimbangkan kehadiran, jenis tugas, durasi/tanggung jawab, serta kontribusi nonfisik seperti logistik dan koordinasi. Kehadiran tidak otomatis membuktikan seluruh jenis kontribusi pekerjaan telah dilakukan.
+A. Kegiatan yang memenuhi syarat
+- Poin hanya diberikan untuk kontribusi tenaga fisik dalam kegiatan gotong royong/kerja bakti lingkungan yang ditandai sebagai kegiatan layak memperoleh poin.
+- Contoh: membersihkan lingkungan atau selokan/fasilitas umum, menyiapkan atau membongkar terop, serta mengangkat atau memindahkan perlengkapan kegiatan warga.
+- Tidak memperoleh poin: hadir sebagai tamu/peserta biasa, rapat, sosialisasi, koordinasi atau administrasi, serta dukungan nonfisik/logistik yang tidak melibatkan kerja fisik gotong royong.
+- Jenis tugas tidak menghasilkan pengali atau tambahan poin. Satu kegiatan layak yang telah diverifikasi bernilai tetap 2 poin.
+- Event harus memiliki penanda kelayakan rewards. Event rapat, sosialisasi, atau kegiatan non-gotong-royong tidak boleh otomatis menghasilkan pengajuan kontribusi.
+- Penentuan kegiatan layak harus dilakukan sebelum kegiatan berlangsung. Karena pengelolaan Event saat ini mungkin masih melalui seed/migration, jangan menganggap UI/API pengelolaan Event sudah tersedia.
 
-B. Achievement Badges
+B. Kehadiran dan verifikasi kontribusi
+- Kehadiran pada Event yang layak dapat membuat pengajuan kontribusi secara otomatis, tetapi kehadiran saja tidak langsung memberikan poin.
+- Poin hanya diberikan setelah kontribusi fisik diverifikasi oleh Ketua RT atau Koordinator yang memiliki hak akses.
+- Simpan identitas verifikator, waktu verifikasi, kegiatan, dan referensi Attendance sebagai jejak audit.
+- Penanda GPS mock pada Attendance tidak menjadi alasan pemeriksaan tambahan atau penolakan otomatis untuk Rewards. Validasi Attendance lain yang sudah berlaku—termasuk periode kegiatan, geofence, dan pencegahan kehadiran ganda—tetap harus dihormati.
+- Jika kontribusi ditolak, penolakan bersifat final untuk pengajuan yang terkait Attendance tersebut dan tidak dapat diajukan ulang.
+- Jika terdapat kesalahan pencatatan setelah penolakan, hanya Ketua RT yang dapat melakukan koreksi melalui transaksi koreksi yang tercatat beserta alasan. Koreksi tidak boleh menghapus jejak keputusan awal atau membuat total poin menjadi negatif.
+- Batas cakupan kewenangan Koordinator (misalnya semua kegiatan atau hanya kegiatan tertentu) BELUM DITETAPKAN. Jangan mengarang pembatasan atau memperluas hak akses sebelum keputusan ini dikunci.
 
-Badge merupakan pengakuan sosial atas pencapaian atau konsistensi kontribusi. Contoh nama: Warga Peduli, Penggerak Lingkungan, Pahlawan Lingkungan, dan Inspirator Warga. Badge bukan saldo dan tidak otomatis dapat ditukarkan dengan barang.
+C. Poin kontribusi
+- Setiap kontribusi pada satu kegiatan gotong royong yang layak dan telah diverifikasi memperoleh tepat 2 poin.
+- Poin merupakan skor kontribusi kumulatif seumur hidup (lifetime), bersifat permanen, dan tidak kedaluwarsa.
+- Poin tidak dikurangi ketika warga menukarkan reward makanan pada fase penukaran. Penukaran dicatat sebagai transaksi reward terpisah.
+- Poin hanya bertambah setelah verifikasi yang sah. Jangan menyediakan mekanisme untuk mengubah angka poin secara langsung tanpa catatan transaksi.
+- Riwayat kontribusi dan perubahan poin harus dapat diaudit. Gunakan ledger append-only atau mekanisme setara yang menjaga jejak transaksi; jangan hanya menyimpan saldo yang dapat ditimpa.
+- Contoh: lima kegiatan layak yang diverifikasi menghasilkan 10 poin. Jika warga menukarkan reward, total poin kontribusinya tetap 10; kontribusi terverifikasi berikutnya menaikkan total menjadi 12.
 
-C. Reward Redemption
+D. Badge
+Badge diberikan otomatis berdasarkan jumlah kontribusi pada kegiatan layak yang telah diverifikasi:
+- Relawan Aktif: 5 kegiatan.
+- Sahabat Lingkungan: 10 kegiatan.
+- Pahlawan Gotong Royong: 20 kegiatan.
+- Warga Konsisten: 3 kegiatan layak berturut-turut sesuai urutan jadwal, dengan kehadiran dan verifikasi pada setiap kegiatan. Jika warga melewatkan satu kegiatan layak dalam urutan tersebut, streak direset.
+Badge adalah pencapaian, bukan saldo poin dan bukan alat penukaran. Setiap badge hanya diberikan satu kali per warga. Aturan penanganan perubahan/pembatalan jadwal Event dan kontribusi yang dikoreksi BELUM DITETAPKAN; jangan menebaknya saat implementasi.
 
-Warga kelak dapat menukarkan poin dengan reward yang tersedia. Sistem perlu mendukung katalog, nilai poin, stok, permintaan penukaran, verifikasi/persetujuan pengurus, pengurangan poin secara atomik, status pengambilan, dan riwayat penukaran.
+E. Visibilitas dan privasi
+- Semua warga dapat melihat ringkasan publik warga lain: nama, total poin kumulatif, badge, dan jumlah kegiatan terverifikasi.
+- Rincian ledger/riwayat transaksi hanya dapat dilihat oleh pemilik akun dan pengurus yang memiliki otorisasi.
+- Otorisasi wajib ditegakkan di backend, bukan hanya dengan menyembunyikan komponen UI.
+- Jangan menampilkan data pribadi atau rincian kontribusi yang tidak diperlukan untuk ringkasan publik.
 
-D. Collective Community Rewards
+F. Bentuk apresiasi dan tahapan
+Fase MVP — Contribution & Badges:
+- Penanda Event layak Rewards.
+- Pengajuan kontribusi dari Attendance pada Event layak.
+- Verifikasi/penolakan oleh pihak berwenang.
+- Pencatatan ledger poin dan ringkasan saldo kumulatif.
+- Riwayat kontribusi yang sesuai hak akses.
+- Pemberian dan tampilan badge.
+MVP tidak mencakup katalog penukaran reward, voucher mitra, atau kampanye kolektif.
 
-SapuLidi dapat mendukung target partisipasi kolektif, misalnya target partisipasi kerja bakti bulanan dan apresiasi bersama. Tujuannya membangun kebersamaan, bukan hanya kompetisi individu.
-Integrasi dengan modul yang sudah ada
-Community Rewards direncanakan memanfaatkan:
-1. Agenda/Event sebagai sumber kegiatan dan jadwal.
-2. Attendance sebagai catatan awal kehadiran.
-3. Contribution Verification untuk memverifikasi jenis dan tingkat kontribusi.
-4. Community Rewards untuk mengelola poin, badge, katalog, dan penukaran.
-Poin hanya boleh diberikan setelah aktivitas memenuhi aturan verifikasi yang disepakati. Data Attendance tidak boleh langsung dianggap sebagai bukti bahwa seluruh jenis pekerjaan atau kontribusi telah dilakukan.
-Prinsip keadilan, transparansi, dan pengamanan
-- Nilai poin ditetapkan dan diumumkan sebelum kegiatan berlangsung.
-- Kontribusi fisik dan nonfisik dapat dihargai secara adil.
-- Warga dengan keterbatasan fisik tidak boleh dirugikan; kontribusi seperti logistik, koordinasi, persiapan, atau dukungan lain dapat dipertimbangkan.
-- Setiap penambahan dan pengurangan poin harus memiliki catatan transaksi/audit trail.
-- Saldo poin tidak boleh dapat diubah tanpa transaksi yang dapat ditelusuri.
-- Poin tidak otomatis dianggap sebagai uang, saldo kas RT, atau alat pembayaran.
-- Stok reward harus sesuai dengan persediaan aktual.
-- Sumber pendanaan reward harus transparan dan disetujui pengurus.
-- Sistem tidak boleh mempermalukan atau memberi tekanan sosial kepada warga yang tidak dapat berpartisipasi.
-- Reward kolektif harus mendorong kebersamaan, bukan konflik antarwarga.
-Rancangan teknis masa depan
-Entitas yang dapat dipertimbangkan setelah analisis kebutuhan:
-- Contribution.
-- ContributionPointLedger.
-- RewardItem.
-- RewardRedemption.
-- RewardBadge.
-- UserRewardBadge.
-- CommunityRewardCampaign.
-Gunakan ledger transaksi agar perubahan poin dapat ditelusuri dan diaudit. Jangan hanya menyimpan angka saldo yang dapat diubah tanpa riwayat transaksi. Struktur tabel, relasi, API, role, serta business logic baru boleh ditentukan setelah kebutuhan dan aturan bisnis disetujui.
-Prioritas dan waktu implementasi
-Community Rewards merupakan inovasi strategis dan roadmap masa depan, bukan pekerjaan yang otomatis harus dimulai sekarang.
+Fase 2 — Reward makanan dari RT/RW:
+- Reward berupa jajanan sehat, makanan bergizi, buah, atau paket makanan sehat.
+- Reward ini ditukarkan menggunakan poin sebagai syarat hak penukaran, tetapi penukaran tidak mengurangi total poin kontribusi permanen.
+- Setiap penukaran harus memiliki catatan terpisah untuk mencegah klaim ganda dan menjaga audit.
+- Nilai poin tiap item, batas frekuensi penukaran, stok, sumber pendanaan, persetujuan, dan mekanisme pengambilan BELUM DITETAPKAN. Jangan membuat angka atau kebijakan sendiri.
 
-Urutan yang disarankan:
-1. Selesaikan dan stabilkan modul inti SapuLidi.
-2. Verifikasi integrasi Attendance secara langsung di Android dan Web sejauh kemampuan platform.
-3. Pastikan pencatatan kehadiran dan identitas kegiatan dapat dipercaya.
-4. Rancang aturan kontribusi dan mekanisme verifikasi.
-5. Tentukan kebijakan poin, badge, reward, sumber pendanaan, stok, dan penukaran.
-6. Rancang database dan API Community Rewards.
-7. Implementasikan secara bertahap setelah pengguna memberikan persetujuan eksplisit.
-AI Agent tidak boleh memulai implementasi Community Rewards hanya karena membaca bagian ini. Bagian ini adalah visi produk dan roadmap; implementasi membutuhkan instruksi/persetujuan eksplisit dari pemilik proyek.
-Posisi dalam identitas produk
-SapuLidi memiliki dua tujuan utama:
+Fase 3 — Voucher mitra toko:
+- Voucher diskon kebutuhan sehari-hari (misalnya minyak goreng atau beras) dari toko sembako/toko Madura mitra.
+- Voucher merupakan bonus apresiasi dari RT/RW atau sponsor, bukan reward yang dibeli dengan poin.
+- Penerimaan atau penggunaan voucher tidak mengurangi poin kontribusi.
+- Mitra, nilai diskon, kuota, masa berlaku, kode unik, mekanisme validasi, dan sumber pendanaan BELUM DITETAPKAN. Jangan mengimplementasikannya sebelum aturan tersebut disetujui.
 
-Digitalisasi Pelayanan Lingkungan: administrasi, keuangan, informasi, inventaris, keamanan, dan kegiatan warga.
-
-Pemberdayaan dan Partisipasi Masyarakat: gotong royong, kontribusi warga, apresiasi sosial, reward bermanfaat, dan kolaborasi antarwarga.
-
-Prinsip utama inovasi:
-SapuLidi tidak hanya membantu lingkungan menjadi lebih digital, tetapi juga mendorong warga menjadi lebih aktif, peduli, dan berkontribusi bagi lingkungannya.
+G. Prinsip teknis dan batas implementasi
+- Integrasikan dengan Event dan Attendance yang sudah ada setelah kontrak serta schema aktual diaudit.
+- Setiap operasi verifikasi dan pencatatan poin harus aman dari duplikasi dan konsisten secara transaksional.
+- Perubahan poin, koreksi, dan penukaran reward harus memiliki audit trail yang dapat ditelusuri.
+- Jangan mengurangi poin ketika reward makanan ditukarkan. Jangan menyatukan voucher mitra dengan mekanisme penukaran poin.
+- Jangan membuat tabel, endpoint, role, UI, atau business logic berdasarkan asumsi. Audit repository dan database aktual terlebih dahulu.
+- Jangan memulai implementasi hanya karena aturan bisnis tercantum di dokumen ini. Implementasi MVP baru boleh dimulai setelah pemilik proyek secara eksplisit memerintahkan, misalnya: "Implementasikan MVP Rewards & Badges sesuai AGENTS.md dan docs/rewards-business-rules.md."
+- Jika keputusan yang BELUM DITETAPKAN diperlukan untuk menyelesaikan bagian implementasi, hentikan bagian tersebut dan minta keputusan spesifik. Jangan mengisi kekosongan dengan asumsi.
 
 6. KEPUTUSAN PRODUK YANG TIDAK BOLEH DIUBAH SEPihak
 6.1. Autentikasi
