@@ -448,6 +448,179 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /inventory/assets:
+    get:
+      tags: [Inventaris]
+      summary: Daftar katalog aset
+      description: >
+        Semua pengguna terautentikasi dapat melihat katalog aset aktif.
+        Warga melihat informasi dan ketersediaan aset. Query opsional
+        `kategori` dan `limit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: kategori
+          schema: { type: string, maxLength: 100 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        '200':
+          description: Katalog aset
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      assets:
+                        type: array
+                        items: { $ref: '#/components/schemas/Asset' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /inventory/assets/{id}:
+    get:
+      tags: [Inventaris]
+      summary: Detail satu aset
+      description: >
+        Mengembalikan detail satu aset aktif berdasarkan `id`. Aset yang
+        sudah soft-deleted atau tidak ada mengembalikan 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detail aset
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Asset' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /loans:
+    get:
+      tags: [Inventaris]
+      summary: Daftar permohonan peminjaman
+      description: >
+        Warga hanya melihat permohonan miliknya. Peran `KETUA_RT` dan
+        `KOORDINATOR` melihat seluruh permohonan.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [DIAJUKAN, DISETUJUI, DITOLAK, DIKEMBALIKAN] }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Daftar permohonan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      loans:
+                        type: array
+                        items: { $ref: '#/components/schemas/Loan' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Inventaris]
+      summary: Mengajukan peminjaman aset (khusus warga)
+      description: >
+        Hanya peran `WARGA` dapat mengajukan peminjaman. Jumlah harus
+        tidak lebih besar dari stok tersedia, durasi maksimal 3 hari,
+        dan tanggal mulai tidak boleh di masa lalu.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLoanRequest' }
+      responses:
+        '201':
+          description: Pengajuan tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      loan: { $ref: '#/components/schemas/Loan' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /loans/{id}/status:
+    patch:
+      tags: [Inventaris]
+      summary: Mengubah status permohonan (khusus Ketua RT)
+      description: >
+        Hanya `KETUA_RT` yang berwenang. Transisi yang diizinkan:
+        `DIAJUKAN` ke `DISETUJUI`/`DITOLAK`, `DISETUJUI` ke
+        `DIKEMBALIKAN`. `DITOLAK` dan `DIKEMBALIKAN` bersifat final.
+        Persetujuan mengurangi stok aset; pengembalian mengembalikan
+        stok, keduanya dalam satu transaksi.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateLoanStatusRequest' }
+      responses:
+        '200':
+          description: Status diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      loan: { $ref: '#/components/schemas/Loan' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -607,6 +780,57 @@ components:
         status:
           type: string
           enum: [PENDING, DIPROSES, SELESAI, DITOLAK]
+    Asset:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        namaAset: { type: string }
+        kategori: { type: string }
+        kondisi: { type: string }
+        stokTotal: { type: integer }
+        stokTersedia: { type: integer }
+        stokDipinjam: { type: integer }
+        isAvailable: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    CreateLoanRequest:
+      type: object
+      required: [assetId, jumlahPinjam, tanggalMulai, tanggalSelesai]
+      properties:
+        assetId: { type: string, format: uuid }
+        jumlahPinjam: { type: integer, minimum: 1, maximum: 1000 }
+        tanggalMulai: { type: string, format: date }
+        tanggalSelesai: { type: string, format: date }
+    UpdateLoanStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [DIAJUKAN, DISETUJUI, DITOLAK, DIKEMBALIKAN]
+    Loan:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        assetId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        jumlahPinjam: { type: integer }
+        tanggalMulai: { type: string, format: date }
+        tanggalSelesai: { type: string, format: date }
+        durasi: { type: integer }
+        status:
+          type: string
+          enum: [DIAJUKAN, DISETUJUI, DITOLAK, DIKEMBALIKAN]
+        statusLabel: { type: string }
+        isFinal: { type: boolean }
+        assetNama: { type: string, nullable: true }
+        assetKategori: { type: string, nullable: true }
+        namaPemohon: { type: string, nullable: true }
+        noHpPemohon: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
     SuccessEnvelope:
       type: object
       properties:

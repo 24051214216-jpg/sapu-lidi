@@ -5,7 +5,9 @@ import { corsMiddleware } from './config/cors.config.js';
 import authRoutes from './routes/v1/auth.routes.js';
 import financeRoutes from './routes/v1/finance.routes.js';
 import guestRoutes from './routes/v1/guests.routes.js';
+import inventoryRoutes from './routes/v1/inventory.routes.js';
 import letterRoutes from './routes/v1/letters.routes.js';
+import loanRoutes from './routes/v1/loans.routes.js';
 
 const app = express();
 
@@ -32,7 +34,9 @@ app.get('/api/health', (req, res) => {
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/finance', financeRoutes);
 app.use('/api/v1/guests', guestRoutes);
+app.use('/api/v1/inventory', inventoryRoutes);
 app.use('/api/v1/letters', letterRoutes);
+app.use('/api/v1/loans', loanRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({

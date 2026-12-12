@@ -10,6 +10,7 @@
  * 4. ringkasan keuangan,
  * 5. daftar buku tamu,
  * 6. katalog dan riwayat e-surat.
+ * 7. katalog inventaris dan riwayat peminjaman.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -145,6 +146,36 @@ async function run() {
     Array.isArray(typeList) && Array.isArray(letterList)
       ? `${typeList.length} jenis surat, ${letterList.length} pengajuan`
       : letters.body?.message || letterTypes.body?.message,
+  );
+
+  const inventoryAssets = await requestJson('/api/v1/inventory/assets', {
+    headers: authHeaders,
+  });
+  const assetList = inventoryAssets.body?.data?.assets;
+
+  record(
+    'Katalog inventaris',
+    inventoryAssets.response.ok &&
+      inventoryAssets.body?.success === true &&
+      Array.isArray(assetList),
+    Array.isArray(assetList)
+      ? `${assetList.length} aset`
+      : inventoryAssets.body?.message,
+  );
+
+  const loans = await requestJson('/api/v1/loans', {
+    headers: authHeaders,
+  });
+  const loanList = loans.body?.data?.loans;
+
+  record(
+    'Riwayat peminjaman',
+    loans.response.ok &&
+      loans.body?.success === true &&
+      Array.isArray(loanList),
+    Array.isArray(loanList)
+      ? `${loanList.length} permohonan`
+      : loans.body?.message,
   );
 }
 

@@ -1,45 +1,51 @@
+/// Satu aset inventaris dari `GET /inventory/assets`.
 class InventoryItem {
   const InventoryItem({
     required this.id,
-    required this.name,
-    required this.category,
-    required this.description,
-    required this.location,
-    required this.availableStock,
-    required this.totalStock,
-    this.condition = 'Baik',
-    this.maxPerRequest,
+    required this.namaAset,
+    required this.kategori,
+    required this.kondisi,
+    required this.stokTotal,
+    required this.stokTersedia,
+    required this.stokDipinjam,
+    this.createdAt,
+    this.updatedAt,
   });
 
   final String id;
-  final String name;
-  final String category;
-  final String description;
-  final String location;
-  final int availableStock;
-  final int totalStock;
-  final String condition;
+  final String namaAset;
+  final String kategori;
+  final String kondisi;
+  final int stokTotal;
+  final int stokTersedia;
+  final int stokDipinjam;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
-  /// Null berarti batas peminjaman mengikuti stok tersedia.
-  final int? maxPerRequest;
+  bool get isAvailable => stokTersedia > 0;
 
-  /// Jumlah barang yang sedang dipinjam.
-  int get borrowedStock {
-    final borrowed = totalStock - availableStock;
-    return borrowed < 0 ? 0 : borrowed;
+  bool get isLowStock => stokTersedia > 0 && stokTersedia <= 1;
+
+  /// Batas jumlah dalam satu pengajuan mengikuti stok tersedia.
+  int get effectiveMaxRequest => stokTersedia;
+
+  /// Kondisi aset dari database ditampilkan lebih ramah.
+  String get kondisiLabel {
+    final value = kondisi.trim();
+
+    if (value.isEmpty) return 'Belum dicatat';
+    if (value == value.toUpperCase()) {
+      return value
+          .toLowerCase()
+          .split(' ')
+          .map(
+            (word) => word.isEmpty
+                ? word
+                : '${word[0].toUpperCase()}${word.substring(1)}',
+          )
+          .join(' ');
+    }
+
+    return value;
   }
-
-  /// Batas maksimum peminjaman dalam satu pengajuan.
-  int get effectiveMaxRequest {
-    if (availableStock <= 0) return 0;
-
-    final configuredMax = maxPerRequest;
-
-    if (configuredMax == null) return availableStock;
-    if (configuredMax <= 0) return 0;
-
-    return availableStock < configuredMax ? availableStock : configuredMax;
-  }
-
-  bool get isAvailable => availableStock > 0;
 }

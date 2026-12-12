@@ -14,9 +14,10 @@ bukan rencana.
 | Kas RT dan iuran | `GET /finance/summary`, kartu saldo, tagihan, riwayat | Berjalan |
 | Buku tamu | Form, `GET/POST /guests`, `PATCH /guests/{id}/checkout` | Berjalan |
 | E-Surat | Form, `GET /letters/types`, `GET/POST /letters`, `PATCH /letters/{id}/status` | Berjalan |
+| Inventaris | Form, `GET /inventory/assets`, `GET /inventory/assets/{id}`, `GET/POST /loans`, `PATCH /loans/{id}/status` | Berjalan |
 | Logout | Kembali ke onboarding dan sesi lokal dihapus | Berjalan |
 
-Modul inventaris, absensi, SOS, berita, dan aspirasi masih menampilkan data
+Modul absensi, SOS, berita, dan aspirasi masih menampilkan data
 simulasi lokal. Jangan mengklaim modul tersebut sudah terhubung ke database.
 
 ## Persiapan sekali di awal
@@ -96,13 +97,22 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    Pengajuan untuk melihat data tersimpan dari PostgreSQL. Jelaskan bahwa
    perubahan status dilakukan Ketua RT, sedangkan pengajuan baru hanya dapat
    dibuat akun warga; PDF/QR resmi belum diterbitkan pada tahap ini.
-7. **Registrasi (opsional, jika email siap)** — tunjukkan form registrasi dan
+7. **Inventaris** - buka menu Inventaris. Tunjukkan katalog dari database
+   (Tenda Lipat 3x3, Kursi Plastik, Speaker Portabel, Mesin Pemotong
+   Rumput) beserta stok tersedia. Klik nama aset untuk melihat detail.
+   Untuk aset dengan stok tersedia, buka form pinjam, pilih jumlah, pilih
+   tanggal mulai dan pengembalian (maks. 3 hari), setujui ketentuan, lalu
+   kirim. Buka Riwayat Peminjaman untuk melihat pengajuan baru. Jelaskan
+   bahwa status `DIAJUKAN` dapat diproses Ketua RT (setujui/menolak), dan
+   setelah `DISETUJUI` boleh ditandai `DIKEMBALIKAN`; stok berubah
+   sesuai status.
+8. **Registrasi (opsional, jika email siap)** - tunjukkan form registrasi dan
    jelaskan alur OTP ke email. Jangan mendaftar dengan email yang tidak bisa
    diakses saat demo.
-8. **Sesi** — tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
+9. **Sesi** - tutup tab lalu buka lagi `http://localhost:5000`; aplikasi
    langsung membuka dashboard tanpa login ulang.
-9. **Logout** — tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
-   onboarding.
+10. **Logout** - tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
+    onboarding.
 
 ## Jika ada masalah saat demo
 
@@ -132,7 +142,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 ## Kalimat batasan yang jujur
 
 Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
-end-to-end adalah autentikasi, profil, keuangan read-only, buku tamu, dan
-e-surat. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan pada
-tahap berikutnya. Database dan API sudah dipisahkan sehingga penambahan modul
-tidak mengubah arsitektur.
+end-to-end adalah autentikasi, profil, keuangan read-only, buku tamu, e-surat,
+dan inventaris. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
+pada tahap berikutnya. Database dan API sudah dipisahkan sehingga penambahan
+modul tidak mengubah arsitektur.

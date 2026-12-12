@@ -1,16 +1,19 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../domain/entities/inventory_item.dart';
+import '../../domain/repositories/inventory_repository.dart';
+import '../../domain/usecases/submit_loan.dart';
 
 class LoanFormPage extends StatefulWidget {
   final InventoryItem item;
-  final String? imageUrl;
+  final InventoryRepository repository;
 
   const LoanFormPage({
     super.key,
     required this.item,
-    this.imageUrl,
+    required this.repository,
   });
 
   @override
@@ -26,19 +29,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
   static const Color _border = Color(0xFFE4EAE5);
   static const Color _orange = Color(0xFFE58A26);
 
-  final TextEditingController _locationController = TextEditingController();
-
-  final TextEditingController _notesController = TextEditingController();
-
-  final List<String> _eventTypes = [
-    'Hajatan & Syukuran',
-    'Pengajian / Tahlilan',
-    'Keluarga Berduka',
-    'Kerja Bakti',
-    'Kegiatan Keluarga Lainnya',
-  ];
-
-  String? _selectedEvent;
+  late final SubmitLoan _submitLoan;
 
   late DateTime _startDate;
   late DateTime _endDate;
@@ -53,48 +44,26 @@ class _LoanFormPageState extends State<LoanFormPage> {
     return DateTime(now.year, now.month, now.day);
   }
 
-  int get _maxQuantity {
-    final available = widget.item.availableStock;
-    final limit = widget.item.maxPerRequest;
+  int get _maxQuantity => widget.item.effectiveMaxRequest;
 
-    if (available <= 0) return 0;
+  int get _borrowedStock => widget.item.stokDipinjam;
 
-    if (limit == null) return available;
+  int get _duration => _endDate.difference(_startDate).inDays + 1;
 
-    return available < limit ? available : limit;
-  }
-
-  int get _borrowedStock {
-    final borrowed = widget.item.totalStock - widget.item.availableStock;
-
-    return borrowed < 0 ? 0 : borrowed;
-  }
-
-  int get _duration {
-    return _endDate.difference(_startDate).inDays + 1;
-  }
-
-  bool get _isAvailable {
-    return widget.item.availableStock > 0;
-  }
+  bool get _isAvailable => widget.item.isAvailable;
 
   @override
   void initState() {
     super.initState();
 
-    _startDate = _today.add(const Duration(days: 1));
+    _submitLoan = SubmitLoan(widget.repository);
+
+    _startDate = _today;
     _endDate = _startDate.add(const Duration(days: 1));
 
     if (_maxQuantity > 0) {
       _quantity = 1;
     }
-  }
-
-  @override
-  void dispose() {
-    _locationController.dispose();
-    _notesController.dispose();
-    super.dispose();
   }
 
   String _formatDate(DateTime date) {
@@ -122,39 +91,35 @@ class _LoanFormPageState extends State<LoanFormPage> {
         '${date.year}';
   }
 
-  InputDecoration _inputDecoration({
-    required String hint,
-    Widget? prefixIcon,
-  }) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: GoogleFonts.poppins(
-        color: _textMuted,
-        fontSize: 12,
-      ),
-      prefixIcon: prefixIcon,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 13,
-      ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: _border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: _border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: _green,
-          width: 1.5,
-        ),
-      ),
-    );
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      final data = error.response?.data;
+      final serverMessage = data is Map ? data['message']?.toString() : null;
+
+      if (statusCode == 401) {
+        return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+      }
+
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
+
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError) {
+        return 'Tidak dapat terhubung ke server SapuLidi. '
+            'Pastikan backend berjalan lalu coba lagi.';
+      }
+    }
+
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+
+    if (message.isNotEmpty && message != 'Exception') {
+      return message;
+    }
+
+    return 'Pengajuan peminjaman belum dapat dikirim. Silakan coba lagi.';
   }
 
   Future<void> _selectStartDate() async {
@@ -247,14 +212,14 @@ class _LoanFormPageState extends State<LoanFormPage> {
     });
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           message,
           style: GoogleFonts.poppins(fontSize: 12),
         ),
-        backgroundColor: _green,
+        backgroundColor: isError ? Colors.red.shade700 : _green,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -262,32 +227,34 @@ class _LoanFormPageState extends State<LoanFormPage> {
 
   Future<void> _submit() async {
     if (!_isAvailable) {
-      _showMessage('Maaf, stok barang sedang tidak tersedia.');
+      _showMessage(
+        'Maaf, stok barang sedang tidak tersedia.',
+        isError: true,
+      );
       return;
     }
 
     if (_quantity < 1 || _quantity > _maxQuantity) {
-      _showMessage('Jumlah barang melebihi stok yang tersedia.');
-      return;
-    }
-
-    if (_selectedEvent == null) {
-      _showMessage('Silakan pilih jenis kegiatan terlebih dahulu.');
-      return;
-    }
-
-    if (_locationController.text.trim().isEmpty) {
-      _showMessage('Lokasi penggunaan barang wajib diisi.');
+      _showMessage(
+        'Jumlah barang melebihi stok yang tersedia.',
+        isError: true,
+      );
       return;
     }
 
     if (!_agreedToTerms) {
-      _showMessage('Silakan setujui ketentuan peminjaman.');
+      _showMessage(
+        'Silakan setujui ketentuan peminjaman.',
+        isError: true,
+      );
       return;
     }
 
     if (_duration < 1 || _duration > 3) {
-      _showMessage('Durasi peminjaman maksimal 3 hari.');
+      _showMessage(
+        'Durasi peminjaman maksimal 3 hari.',
+        isError: true,
+      );
       return;
     }
 
@@ -295,14 +262,33 @@ class _LoanFormPageState extends State<LoanFormPage> {
       _isSubmitting = true;
     });
 
-    await Future.delayed(const Duration(milliseconds: 400));
+    try {
+      final loan = await _submitLoan(
+        assetId: widget.item.id,
+        jumlahPinjam: _quantity,
+        tanggalMulai: _startDate,
+        tanggalSelesai: _endDate,
+      );
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() {
-      _isSubmitting = false;
-    });
+      setState(() {
+        _isSubmitting = false;
+      });
 
+      await _showSuccessDialog(loan.statusLabel);
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSubmitting = false;
+      });
+
+      _showMessage(_errorMessage(error), isError: true);
+    }
+  }
+
+  Future<void> _showSuccessDialog(String statusLabel) async {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -331,7 +317,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Simulasi Pengajuan Berhasil!',
+                  'Pengajuan Berhasil Dikirim!',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
                     fontSize: 17,
@@ -341,11 +327,13 @@ class _LoanFormPageState extends State<LoanFormPage> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Simulasi pengajuan ${widget.item.name} '
+                  'Pengajuan ${widget.item.namaAset} '
                   'sebanyak $_quantity '
                   'untuk ${_formatShortDate(_startDate)} '
-                  'sampai ${_formatShortDate(_endDate)} berhasil.\n\n'
-                  'Data belum dikirim atau disimpan ke server.',
+                  'sampai ${_formatShortDate(_endDate)} tersimpan '
+                  'dengan status $statusLabel.\n\n'
+                  'Silakan pantau Riwayat Peminjaman untuk melihat '
+                  'hasil verifikasi pengurus.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
                     fontSize: 12,
@@ -360,7 +348,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.of(dialogContext).pop();
-                      Navigator.of(context).pop();
+                      Navigator.of(context).pop(true);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _green,
@@ -426,10 +414,10 @@ class _LoanFormPageState extends State<LoanFormPage> {
           vertical: 12,
         ),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.07),
+          color: color.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
           ),
         ),
         child: Column(
@@ -482,23 +470,11 @@ class _LoanFormPageState extends State<LoanFormPage> {
                   width: 92,
                   height: 92,
                   color: _background,
-                  child: widget.imageUrl != null && widget.imageUrl!.isNotEmpty
-                      ? Image.network(
-                          widget.imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return const Icon(
-                              Icons.inventory_2_outlined,
-                              size: 35,
-                              color: _green,
-                            );
-                          },
-                        )
-                      : const Icon(
-                          Icons.inventory_2_outlined,
-                          size: 35,
-                          color: _green,
-                        ),
+                  child: const Icon(
+                    Icons.inventory_2_outlined,
+                    size: 35,
+                    color: _green,
+                  ),
                 ),
               ),
               const SizedBox(width: 13),
@@ -516,7 +492,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        item.category,
+                        item.kategori,
                         style: GoogleFonts.poppins(
                           color: _green,
                           fontSize: 9,
@@ -526,7 +502,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                     ),
                     const SizedBox(height: 7),
                     Text(
-                      item.name,
+                      item.namaAset,
                       style: GoogleFonts.poppins(
                         color: _textDark,
                         fontSize: 13,
@@ -545,7 +521,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            item.condition,
+                            item.kondisiLabel,
                             style: GoogleFonts.poppins(
                               color: _textMuted,
                               fontSize: 10,
@@ -578,17 +554,6 @@ class _LoanFormPageState extends State<LoanFormPage> {
               ),
             ],
           ),
-          if (item.description.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              item.description,
-              style: GoogleFonts.poppins(
-                color: _textMuted,
-                fontSize: 11,
-                height: 1.6,
-              ),
-            ),
-          ],
           const SizedBox(height: 14),
           _sectionTitle('Informasi Ketersediaan Stok'),
           const SizedBox(height: 10),
@@ -596,14 +561,14 @@ class _LoanFormPageState extends State<LoanFormPage> {
             children: [
               _stockCard(
                 label: 'Total inventaris',
-                value: item.totalStock,
+                value: item.stokTotal,
                 color: _green,
                 icon: Icons.inventory_2_outlined,
               ),
               const SizedBox(width: 8),
               _stockCard(
                 label: 'Tersedia',
-                value: item.availableStock,
+                value: item.stokTersedia,
                 color: const Color(0xFF238B58),
                 icon: Icons.check_circle_outline,
               ),
@@ -615,29 +580,6 @@ class _LoanFormPageState extends State<LoanFormPage> {
                 icon: Icons.pending_actions_outlined,
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: _background,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Column(
-              children: [
-                _metaRow(
-                  Icons.warehouse_outlined,
-                  'Lokasi Simpan',
-                  item.location,
-                ),
-                const SizedBox(height: 8),
-                _metaRow(
-                  Icons.person_pin_circle_outlined,
-                  'Sie Sarana',
-                  'Pak Joko (Bpk. Joko Susilo)',
-                ),
-              ],
-            ),
           ),
           if (!_isAvailable) ...[
             const SizedBox(height: 12),
@@ -670,41 +612,6 @@ class _LoanFormPageState extends State<LoanFormPage> {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _metaRow(
-    IconData icon,
-    String label,
-    String value,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 15, color: _green),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 90,
-          child: Text(
-            label,
-            style: GoogleFonts.poppins(
-              color: _textMuted,
-              fontSize: 10,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: GoogleFonts.poppins(
-              color: _textDark,
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -776,7 +683,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Stok tersedia: ${widget.item.availableStock}. '
+                    'Stok tersedia: ${widget.item.stokTersedia}. '
                     'Maksimal jumlah pengajuan ini: $_maxQuantity.',
                     style: GoogleFonts.poppins(
                       color: _green,
@@ -938,112 +845,6 @@ class _LoanFormPageState extends State<LoanFormPage> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _eventSection() {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: _border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sectionTitle(
-            'Detail Kegiatan',
-            subtitle: 'Berikan informasi penggunaan barang.',
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Jenis Kegiatan',
-            style: GoogleFonts.poppins(
-              color: _textDark,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<String>(
-            value: _selectedEvent,
-            isExpanded: true,
-            decoration: _inputDecoration(
-              hint: 'Pilih jenis kegiatan',
-              prefixIcon: const Icon(
-                Icons.event_note_outlined,
-                color: _green,
-                size: 19,
-              ),
-            ),
-            icon: const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: _textMuted,
-            ),
-            items: _eventTypes.map((event) {
-              return DropdownMenuItem<String>(
-                value: event,
-                child: Text(
-                  event,
-                  style: GoogleFonts.poppins(fontSize: 11),
-                ),
-              );
-            }).toList(),
-            onChanged: (value) {
-              setState(() {
-                _selectedEvent = value;
-              });
-            },
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Lokasi Penggunaan',
-            style: GoogleFonts.poppins(
-              color: _textDark,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _locationController,
-            style: GoogleFonts.poppins(
-              color: _textDark,
-              fontSize: 12,
-            ),
-            decoration: _inputDecoration(
-              hint: 'Contoh: Rumah Bpk. Budi, RT 03',
-              prefixIcon: const Icon(
-                Icons.location_on_outlined,
-                color: _green,
-                size: 19,
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Catatan Tambahan (Opsional)',
-            style: GoogleFonts.poppins(
-              color: _textDark,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _notesController,
-            maxLines: 3,
-            style: GoogleFonts.poppins(
-              color: _textDark,
-              fontSize: 12,
-            ),
-            decoration: _inputDecoration(
-              hint: 'Tambahkan informasi lain jika diperlukan...',
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1209,15 +1010,13 @@ class _LoanFormPageState extends State<LoanFormPage> {
               const SizedBox(height: 16),
               _dateCard(),
               const SizedBox(height: 16),
-              _eventSection(),
-              const SizedBox(height: 16),
               _termsCard(),
               const SizedBox(height: 20),
               _submitButton(),
               const SizedBox(height: 12),
               Center(
                 child: Text(
-                  'Simulasi lokal • Belum terhubung ke server',
+                  'Data peminjaman tersimpan di server SAPULIDI',
                   style: GoogleFonts.poppins(
                     color: _textMuted,
                     fontSize: 9,

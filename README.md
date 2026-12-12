@@ -128,6 +128,11 @@ Base URL: `/api/v1`.
 | POST | `/letters` | Bearer (WARGA) | Mengajukan surat baru |
 | GET | `/letters/{id}` | Bearer | Detail pengajuan surat |
 | PATCH | `/letters/{id}/status` | Bearer (KETUA_RT) | Mengubah status pengajuan |
+| GET | `/inventory/assets` | Bearer | Katalog aset dan ketersediaan |
+| GET | `/inventory/assets/{id}` | Bearer | Detail satu aset |
+| GET | `/loans` | Bearer | Riwayat peminjaman sesuai peran |
+| POST | `/loans` | Bearer (WARGA) | Mengajukan peminjaman aset |
+| PATCH | `/loans/{id}/status` | Bearer (KETUA_RT) | Memproses persetujuan/pengembalian |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 

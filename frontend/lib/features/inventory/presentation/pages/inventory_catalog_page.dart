@@ -1,11 +1,28 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/network/dio_client.dart';
+import '../../data/datasources/inventory_remote_datasource.dart';
+import '../../data/repositories/inventory_repository_impl.dart';
 import '../../domain/entities/inventory_item.dart';
+import '../../domain/repositories/inventory_repository.dart';
+import '../../domain/usecases/get_inventory_items.dart';
+import 'inventory_detail_page.dart';
 import 'loan_form_page.dart';
+import 'loan_history_page.dart';
 
 class InventoryCatalogPage extends StatefulWidget {
-  const InventoryCatalogPage({super.key});
+  const InventoryCatalogPage({
+    super.key,
+    required this.user,
+    this.repository,
+  });
+
+  final Map<String, dynamic> user;
+
+  /// Dapat diisi saat pengujian agar halaman tidak memanggil jaringan.
+  final InventoryRepository? repository;
 
   @override
   State<InventoryCatalogPage> createState() => _InventoryCatalogPageState();
@@ -22,253 +39,80 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
 
   final TextEditingController _searchController = TextEditingController();
 
+  late final InventoryRepository _repository;
+  late final GetInventoryItems _getInventoryItems;
+
+  List<InventoryItem> _items = const [];
+  bool _loading = true;
+  String? _error;
   String _selectedCategory = 'Semua';
   bool _onlyAvailable = false;
   bool _availableFirst = true;
 
-  final Set<String> _reminderItems = <String>{};
+  String get _role => widget.user['role']?.toString() ?? 'WARGA';
 
-  static const List<String> _categories = <String>[
-    'Semua',
-    'Tenda & Panggung',
-    'Kebersihan',
-    'Perkakas',
-    'Sound System',
-    'Perlengkapan Acara',
-  ];
+  bool get _canSubmit => _role == 'WARGA';
 
-  // DATA SIMULASI LOKAL.
-  // Seluruh stok awal tersedia karena belum ada transaksi peminjaman
-  // yang tercatat di server.
-  static const List<_CatalogEntry> _sampleItems = <_CatalogEntry>[
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-001',
-        name: 'Tenda Terop 4x6m',
-        category: 'Tenda & Panggung',
-        description: 'Tenda terop untuk kegiatan warga dan acara lingkungan.',
-        location: 'Gudang Balai RT',
-        availableStock: 3,
-        totalStock: 3,
-        condition: 'Prima',
-      ),
-      imageUrl:
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuBAnCqGOfu7N7LviWxtJxNeup96hJmrbH-cGP3Q-E1ET6xBCCG359XyuMalTiqUjaVh2QKttjtsBEdURBaIIpER9qzlLAuyHLPlLqj4j9Sl8--lve7rTdqur21-pgAJ3ey16WRgyUKlJY8m4aUwE4asf6Y8vhN7DRm6NN8m3ZHHONPD4Wf01-7XHeDF5GxV9BHdAAR2MCHNokSMWmowqQ6hyIZtuvU6qV-52Vf_JNIP',
-      imageLabel: '4x6 m',
-      unit: 'Unit',
-      icon: Icons.campaign_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-002',
-        name: 'Mesin Pemotong Rumput',
-        category: 'Kebersihan',
-        description: 'Mesin pemotong rumput untuk perawatan lingkungan.',
-        location: 'Gudang Peralatan RT',
-        availableStock: 1,
-        totalStock: 1,
-        condition: 'Bensin',
-      ),
-      imageUrl:
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuCFAhYX2E8ktLqRY7kNg-mPMA8LjuHGO1XdRzHhvJHnwUsBHAG1BV0bvsPAt60-bOhhle5Bm5dS2mRRV49vMXoeQqfB0chGFLAtEuGwgeCwkdB6UOYgzVT89koyprczKnj2gchl6pSVjHB87yrPmsqTyb3krynxTEaXzGi144GInWhjkCJOoh8_g4b8lXE8gP6O76AW-cizjDNcXBc1dHB1hbmzw5aWBLYbzSE4G3At',
-      imageLabel: '1 Unit',
-      unit: 'Unit',
-      icon: Icons.grass_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-      note: 'Gunakan sesuai petunjuk keselamatan.',
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-003',
-        name: 'Kursi Lipat Chitose',
-        category: 'Tenda & Panggung',
-        description: 'Kursi lipat untuk pertemuan dan acara warga.',
-        location: 'Gudang Utama RT',
-        availableStock: 30,
-        totalStock: 30,
-        condition: 'Bersih & Rapi',
-      ),
-      imageUrl:
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuA4eBdyb1bBZL6cMUKUo84XKIPn_w99FWwfWK2hC7ZF357Bwe9Bjo0A3ClGh1lBUP3zcfN3Jkt_whaM3XEH0rcF3FLBMFAHLWELlyTpo8JVfUBxlGjG1Pb1pWw2hCo1KvxFqMcjTEo6O5Ghuzwjprv5rU8dNOwaSbanork5ct32u_RrILWNSrMZ4WRqv3wDJnGAewMztN2Y8S7K8yfT7AKErUrxv4-1j8EkXPSsFNe1',
-      imageLabel: '30 Unit',
-      unit: 'Unit',
-      icon: Icons.chair_alt_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-004',
-        name: 'Tangga Lipat Aluminium 3.8m',
-        category: 'Perkakas',
-        description: 'Tangga lipat aluminium dengan pengunci engsel.',
-        location: 'Pos Satpam Depan',
-        availableStock: 3,
-        totalStock: 3,
-        condition: 'Kunci engsel kokoh',
-      ),
-      imageUrl:
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuA1SG6PIGTbNf3BSBU0I6oVLQSynybY68JBqZHWewAhnbMSIu3PYtFPzHEu3BiQrlLqd05ND-UuvlV3WYYReq-UdkYhz2TTIsK7j3SEPwJYOLtKrpGzV5YbNCfg5sDqN3yuXooOM-QqjmTnzr54xabsXPY_F3WV3vJt8U0laq0qGutTryq32CQJTUHbzwQ3u2xjdWs-Fc27eV-FC3ju3B6Wp1vbXl4v50Yxh8busAHu',
-      imageLabel: '3 Unit',
-      unit: 'Unit',
-      icon: Icons.stairs_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-      note: 'Wajib hati-hati dekat kabel PLN.',
-      noteIcon: Icons.warning_amber_rounded,
-      noteColor: _orange,
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-005',
-        name: 'Cangkul & Sekop Gotong Royong',
-        category: 'Kebersihan',
-        description: 'Alat kerja bakti untuk kegiatan kebersihan warga.',
-        location: 'Gudang Kerja Bakti',
-        availableStock: 12,
-        totalStock: 12,
-        condition: 'Mata cangkul tajam & bersih',
-      ),
-      imageUrl:
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuAcd6R7Sh8G4Tpnhb1Ql3dI5Wq4UOAzLmX3Kd5BfGZGFFzQWIOiaiXwKwmhFKrABw67XF78LgseXLIY_WGeF4zF8UW_nTkzcELzHBdFd2oMj1LRISy50zwtr151273FQcQc4tUVimHohfZ0N0XRev1Xr2CDxw6sI33b1AAbSvLAxh1ImY-Nw4a1xGNvKzso9EITmTIyBDmSxOFMhQDmu6SLYk7f5lM1h6UpxMgojGE3',
-      imageLabel: '12 Unit',
-      unit: 'Unit',
-      icon: Icons.agriculture_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-      note: 'Cuci bersih sebelum dikembalikan.',
-      noteIcon: Icons.cleaning_services_rounded,
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-006',
-        name: 'Sound System & Mic Wireless',
-        category: 'Sound System',
-        description: 'Sound system portable dengan mikrofon wireless.',
-        location: 'Rumah Bpk. RT (No. 01)',
-        availableStock: 1,
-        totalStock: 1,
-        condition: 'Baterai penuh • Bluetooth aktif',
-      ),
-      imageUrl:
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuD-5IcFDZEdayolDQsbW4iT9Ziqvrb8rU-KcmZPKsECqLddFpZpvx2c1egCL78JfIzlqQRHtBfVnPgkYI9Qi2QySncbmqN-G62Y7Pxe0rYtUZlDXYIfwdJc3NIpCcIBHqG-MR2A8ZDG5IGzmM4ndCx2Uz2k1jiRLvve5ZZZbrjjUfsgiEh8CWiQ0kCclPLFS9Y442T_oRD9O2WbwD6YQ4jppewkdDrift3jCFD-YemR',
-      imageLabel: '1 Set',
-      unit: 'Set',
-      icon: Icons.speaker_rounded,
-      rule: '1 Set per pengajuan',
-      note: 'Termasuk mikrofon wireless.',
-      noteIcon: Icons.mic_rounded,
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-007',
-        name: 'Meja Lipat Serbaguna',
-        category: 'Tenda & Panggung',
-        description: 'Meja lipat untuk rapat, hajatan, dan kegiatan warga.',
-        location: 'Gudang Utama RT',
-        availableStock: 5,
-        totalStock: 5,
-        condition: 'Baik',
-      ),
-      // TAMBAHAN IMAGE URL UNTUK INV-007
-      imageUrl:
-          'https://i5.walmartimages.com/seo/CaliGreen-Tools-4-Foot-Portable-Folding-Multipurpose-Utility-Table-White_ca75cbcc-32f7-4ed5-969f-6fefada0f53f.11c7a7cb242f255ccfe2eb90abfce41a.jpeg',
-      imageLabel: '5 Unit',
-      unit: 'Unit',
-      icon: Icons.table_restaurant_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-008',
-        name: 'Lampu Sorot Portable',
-        category: 'Perlengkapan Acara',
-        description: 'Lampu sorot untuk kegiatan malam dan luar ruangan.',
-        location: 'Gudang Peralatan RT',
-        availableStock: 2,
-        totalStock: 2,
-        condition: 'Baik',
-      ),
-      // TAMBAHAN IMAGE URL UNTUK INV-008
-      imageUrl:
-          'https://media.adeo.com/mkp/ebfd914ddfe6546d395fbf492097e65e/media.jpg?fit=bounds&format=jpg&height=3000&quality=80&width=3000',
-      imageLabel: '2 Unit',
-      unit: 'Unit',
-      icon: Icons.lightbulb_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-009',
-        name: 'Dispenser Air Panas Portable',
-        category: 'Perlengkapan Acara',
-        description: 'Dispenser untuk konsumsi kegiatan dan pertemuan warga.',
-        location: 'Gudang Utama RT',
-        availableStock: 2,
-        totalStock: 2,
-        condition: 'Baik',
-      ),
-      // TAMBAHAN IMAGE URL UNTUK INV-009
-      imageUrl:
-          'https://images-na.ssl-images-amazon.com/images/I/61-T1AAys%2BL.jpg',
-      imageLabel: '2 Unit',
-      unit: 'Unit',
-      icon: Icons.local_drink_rounded,
-      rule: 'Jumlah mengikuti stok tersedia',
-    ),
-    _CatalogEntry(
-      item: InventoryItem(
-        id: 'INV-010',
-        name: 'Megafon',
-        category: 'Sound System',
-        description: 'Megafon untuk koordinasi kegiatan dan informasi warga.',
-        location: 'Pos Satpam Depan',
-        availableStock: 2,
-        totalStock: 2,
-        condition: 'Baik',
-      ),
-      // TAMBAHAN IMAGE URL UNTUK INV-010
-      imageUrl:
-          'https://assets.wfcdn.com/im/72488607/compr-r85/2490/249078902/5%2BCore%2BMegaphone%2BBullhorn%2BSpeaker%2B20W%2BBull%2BHorn%2BBattery%2BPower%2BCheer%2BMegafono%2B300%2BMetres%2BRange%2BLoudspeaker.jpg',
-      imageLabel: '2 Unit',
-      unit: 'Unit',
-      icon: Icons.campaign_outlined,
-      rule: 'Jumlah mengikuti stok tersedia',
-    ),
-  ];
+  bool get _isReviewer => _role == 'KETUA_RT' || _role == 'KOORDINATOR';
+
+  List<String> get _categories {
+    final values = <String>['Semua'];
+    final seen = <String>{'Semua'};
+
+    for (final item in _items) {
+      final category = item.kategori.trim();
+      if (category.isEmpty || !seen.add(category)) continue;
+      values.add(category);
+    }
+
+    return values;
+  }
 
   int get _totalInventory =>
-      _sampleItems.fold(0, (sum, entry) => sum + entry.item.totalStock);
+      _items.fold(0, (sum, item) => sum + item.stokTotal);
 
   int get _availableInventory =>
-      _sampleItems.fold(0, (sum, entry) => sum + entry.item.availableStock);
+      _items.fold(0, (sum, item) => sum + item.stokTersedia);
 
   int get _borrowedInventory =>
-      _sampleItems.fold(0, (sum, entry) => sum + entry.item.borrowedStock);
+      _items.fold(0, (sum, item) => sum + item.stokDipinjam);
 
-  List<_CatalogEntry> get _filteredItems {
+  List<InventoryItem> get _filteredItems {
     final query = _searchController.text.trim().toLowerCase();
 
-    final result = _sampleItems.where((entry) {
-      final categoryMatches = _selectedCategory == 'Semua' ||
-          entry.item.category == _selectedCategory;
+    final result = _items.where((item) {
+      final categoryMatches =
+          _selectedCategory == 'Semua' || item.kategori == _selectedCategory;
 
       final queryMatches = query.isEmpty ||
-          entry.item.name.toLowerCase().contains(query) ||
-          entry.item.category.toLowerCase().contains(query) ||
-          entry.item.location.toLowerCase().contains(query);
+          item.namaAset.toLowerCase().contains(query) ||
+          item.kategori.toLowerCase().contains(query) ||
+          item.kondisi.toLowerCase().contains(query);
 
-      final availabilityMatches = !_onlyAvailable || entry.item.isAvailable;
+      final availabilityMatches = !_onlyAvailable || item.isAvailable;
 
       return categoryMatches && queryMatches && availabilityMatches;
     }).toList();
 
     if (_availableFirst) {
       result.sort((a, b) {
-        if (a.item.isAvailable == b.item.isAvailable) return 0;
-        return a.item.isAvailable ? -1 : 1;
+        if (a.isAvailable == b.isAvailable) return 0;
+        return a.isAvailable ? -1 : 1;
       });
     }
 
     return result;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ??
+        InventoryRepositoryImpl(
+          InventoryRemoteDataSource(DioClient.create()),
+        );
+    _getInventoryItems = GetInventoryItems(_repository);
+    _load();
   }
 
   @override
@@ -277,57 +121,262 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
     super.dispose();
   }
 
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final items = await _getInventoryItems();
+
+      if (!mounted) return;
+
+      setState(() {
+        _items = items;
+        _loading = false;
+
+        if (!_categories.contains(_selectedCategory)) {
+          _selectedCategory = 'Semua';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final statusCode = error.response?.statusCode;
+      final data = error.response?.data;
+      final serverMessage = data is Map ? data['message']?.toString() : null;
+
+      if (statusCode == 401) {
+        return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+      }
+
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
+
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError) {
+        return 'Tidak dapat terhubung ke server SapuLidi. '
+            'Pastikan backend berjalan lalu coba lagi.';
+      }
+    }
+
+    return 'Katalog inventaris belum dapat dimuat. Silakan coba lagi.';
+  }
+
+  Future<void> _openHistory() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LoanHistoryPage(
+          repository: _repository,
+          viewerRole: _role,
+          isStaffView: _isReviewer,
+          title: _isReviewer
+              ? 'Permohonan Peminjaman Warga'
+              : 'Riwayat Peminjaman Saya',
+        ),
+      ),
+    );
+
+    if (mounted) {
+      _load();
+    }
+  }
+
+  Future<void> _openLoanForm(InventoryItem item) async {
+    final submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => LoanFormPage(
+          item: item,
+          repository: _repository,
+        ),
+      ),
+    );
+
+    if (submitted == true && mounted) {
+      _load();
+    }
+  }
+
+  Future<void> _openDetail(InventoryItem item) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => InventoryDetailPage(
+          repository: _repository,
+          assetId: item.id,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final items = _filteredItems;
-
     return Container(
       color: _background,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
-        children: [
-          _buildInventorySummary(),
-          const SizedBox(height: 13),
-          _buildSearchBar(),
-          const SizedBox(height: 10),
-          _buildCategoryChips(),
-          const SizedBox(height: 17),
-          Row(
-            children: [
-              Expanded(
+      child: RefreshIndicator(
+        onRefresh: _load,
+        color: _green,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
+          children: [
+            _buildInventorySummary(),
+            const SizedBox(height: 13),
+            if (_loading && _items.isEmpty)
+              _buildLoadingState()
+            else if (_error != null && _items.isEmpty)
+              _buildErrorState()
+            else ...[
+              _buildSearchBar(),
+              const SizedBox(height: 10),
+              _buildCategoryChips(),
+              const SizedBox(height: 17),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Katalog Sarana RT',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: _text,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${_filteredItems.length} Barang',
+                    style: GoogleFonts.inter(fontSize: 9, color: _muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 11),
+              if (_error != null)
+                _buildInlineError()
+              else if (_filteredItems.isEmpty)
+                _buildEmptyState()
+              else
+                ..._filteredItems.map(_buildInventoryCard),
+              const SizedBox(height: 8),
+              _buildBorrowingRules(),
+              const SizedBox(height: 8),
+              Center(
                 child: Text(
-                  'Katalog Sarana RT 05',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: _text,
+                  'DATA INVENTARIS TERSINKRON DENGAN SERVER SAPULIDI',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w700,
+                    color: _muted,
                   ),
                 ),
               ),
-              Text(
-                '${items.length} Barang',
-                style: GoogleFonts.inter(fontSize: 9, color: _muted),
-              ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 42, 20, 42),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _line),
+      ),
+      child: Column(
+        children: [
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.4, color: _green),
           ),
-          const SizedBox(height: 11),
-          if (items.isEmpty)
-            _buildEmptyState()
-          else
-            ...items.map(_buildInventoryCard),
-          const SizedBox(height: 8),
-          _buildBorrowingRules(),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              'DATA SIMULASI • BELUM TERHUBUNG KE SERVER',
-              style: GoogleFonts.inter(
-                fontSize: 9,
-                letterSpacing: 0.6,
-                fontWeight: FontWeight.w700,
-                color: _muted,
-              ),
+          const SizedBox(height: 14),
+          Text(
+            'Memuat katalog inventaris...',
+            style: GoogleFonts.inter(fontSize: 11, color: _muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 34, 20, 30),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _line),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 42, color: _orange),
+          const SizedBox(height: 12),
+          Text(
+            'Inventaris belum dapat dimuat',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              color: _text,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
             ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _error ?? 'Silakan coba lagi.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              color: _muted,
+              fontSize: 10,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('Coba lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInlineError() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4E5),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFF3D9B0)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: _orange, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _error ?? 'Data terakhir gagal diperbarui.',
+              style: GoogleFonts.inter(fontSize: 9, color: _orange),
+            ),
+          ),
+          TextButton(
+            onPressed: _load,
+            child: const Text('Muat ulang'),
           ),
         ],
       ),
@@ -357,23 +406,61 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.inventory_2_rounded,
-                  color: Colors.white, size: 21),
+              const Icon(
+                Icons.inventory_2_rounded,
+                color: Colors.white,
+                size: 21,
+              ),
               const SizedBox(width: 8),
-              Text(
-                'INVENTARIS SARANA RT 05',
-                style: GoogleFonts.inter(
-                  color: const Color(0xFFC9F5D8),
-                  fontSize: 9,
-                  letterSpacing: 0.6,
-                  fontWeight: FontWeight.w800,
+              Expanded(
+                child: Text(
+                  'INVENTARIS SARANA RT',
+                  style: GoogleFonts.inter(
+                    color: const Color(0xFFC9F5D8),
+                    fontSize: 9,
+                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Material(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: _openHistory,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.history_rounded,
+                          color: Colors.white,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _isReviewer ? 'Permohonan' : 'Riwayat',
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            '$_totalInventory Unit / Set',
+            '$_totalInventory Item',
             style: GoogleFonts.plusJakartaSans(
               color: Colors.white,
               fontSize: 23,
@@ -381,7 +468,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
             ),
           ),
           Text(
-            '${_sampleItems.length} jenis inventaris tercatat',
+            '${_items.length} jenis inventaris tercatat',
             style: GoogleFonts.inter(
               color: Colors.white.withValues(alpha: 0.85),
               fontSize: 10,
@@ -442,10 +529,13 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
               textInputAction: TextInputAction.search,
               style: GoogleFonts.inter(fontSize: 11, color: _text),
               decoration: InputDecoration(
-                hintText: 'Cari cangkul, kursi, tenda...',
+                hintText: 'Cari tenda, kursi, alat kerja...',
                 hintStyle: GoogleFonts.inter(fontSize: 10, color: _muted),
-                prefixIcon:
-                    const Icon(Icons.search_rounded, size: 19, color: _muted),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  size: 19,
+                  color: _muted,
+                ),
                 suffixIcon: _searchController.text.isEmpty
                     ? null
                     : IconButton(
@@ -519,10 +609,8 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
     );
   }
 
-  Widget _buildInventoryCard(_CatalogEntry entry) {
-    final item = entry.item;
+  Widget _buildInventoryCard(InventoryItem item) {
     final available = item.isAvailable;
-    final reminderAdded = _reminderItems.contains(item.id);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 11),
@@ -544,7 +632,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildItemImage(entry),
+              _buildItemIcon(item),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -552,32 +640,39 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: _buildStatusBadge(entry)),
+                        Expanded(child: _buildStatusBadge(item)),
                         const SizedBox(width: 4),
-                        Icon(entry.icon, size: 17, color: _muted),
+                        Icon(_iconForCategory(item.kategori),
+                            size: 17, color: _muted),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      item.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: _text,
-                        fontSize: 12,
-                        height: 1.18,
-                        fontWeight: FontWeight.w800,
+                    InkWell(
+                      onTap: () => _openDetail(item),
+                      child: Text(
+                        item.namaAset,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: _text,
+                          fontSize: 12,
+                          height: 1.18,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.verified_rounded,
-                            color: _green, size: 12),
+                        const Icon(
+                          Icons.verified_rounded,
+                          color: _green,
+                          size: 12,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            item.condition,
+                            item.kondisiLabel,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
@@ -589,32 +684,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    _buildRuleLine(entry),
-                    if (entry.note != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            entry.noteIcon ?? Icons.info_outline_rounded,
-                            color: entry.noteColor ?? _green,
-                            size: 12,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              entry.note!,
-                              style: GoogleFonts.inter(
-                                fontSize: 8,
-                                height: 1.2,
-                                color: entry.noteColor ?? _muted,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    _buildRuleLine(item),
                   ],
                 ),
               ),
@@ -625,22 +695,26 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.location_on_outlined, color: _muted, size: 14),
+              const Icon(
+                Icons.location_on_outlined,
+                color: _muted,
+                size: 14,
+              ),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  item.location,
+                  '${item.kategori} • ${item.stokDipinjam} sedang dipinjam',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(fontSize: 9, color: _muted),
                 ),
               ),
               const SizedBox(width: 6),
-              if (available)
+              if (available && _canSubmit)
                 SizedBox(
                   height: 34,
                   child: FilledButton(
-                    onPressed: () => _openLoanForm(entry),
+                    onPressed: () => _openLoanForm(item),
                     style: FilledButton.styleFrom(
                       backgroundColor: _green,
                       foregroundColor: Colors.white,
@@ -665,29 +739,21 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
                   ),
                 )
               else
-                SizedBox(
-                  height: 33,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _toggleReminder(entry, reminderAdded),
-                    icon: Icon(
-                      reminderAdded
-                          ? Icons.notifications_active_rounded
-                          : Icons.notifications_none_rounded,
-                      size: 14,
-                    ),
-                    label: Text(
-                      reminderAdded ? 'Diingatkan' : 'Ingatkan Saya',
-                      style: GoogleFonts.inter(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF5366A5),
-                      backgroundColor: const Color(0xFFF1F3FF),
-                      side: BorderSide.none,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      shape: const StadiumBorder(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: available ? _greenSoft : const Color(0xFFFFF2DB),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    available ? 'Stok Tersedia' : 'Stok Habis',
+                    style: GoogleFonts.inter(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w800,
+                      color: available ? _green : _orange,
                     ),
                   ),
                 ),
@@ -698,49 +764,31 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
     );
   }
 
-  Widget _buildItemImage(_CatalogEntry entry) {
+  Widget _buildItemIcon(InventoryItem item) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(11),
-      child: SizedBox(
+      child: Container(
         width: 94,
         height: 96,
+        color: const Color(0xFFEAF0EB),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (entry.imageUrl != null)
-              Image.network(
-                entry.imageUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _imageFallback(entry),
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return Container(
-                    color: const Color(0xFFEAF0EB),
-                    alignment: Alignment.center,
-                    child: const SizedBox(
-                      width: 19,
-                      height: 19,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: _green,
-                      ),
-                    ),
-                  );
-                },
-              )
-            else
-              _imageFallback(entry),
+            Icon(_iconForCategory(item.kategori), color: _green, size: 34),
             Positioned(
               right: 5,
               bottom: 5,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.9),
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text(
-                  entry.imageLabel,
+                  '${item.stokTersedia}/${item.stokTotal}',
                   style: GoogleFonts.inter(
                     color: _text,
                     fontSize: 7,
@@ -755,16 +803,8 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
     );
   }
 
-  Widget _imageFallback(_CatalogEntry entry) {
-    return Container(
-      color: const Color(0xFFEAF0EB),
-      alignment: Alignment.center,
-      child: Icon(entry.icon, color: _green, size: 32),
-    );
-  }
-
-  Widget _buildStatusBadge(_CatalogEntry entry) {
-    final available = entry.item.isAvailable;
+  Widget _buildStatusBadge(InventoryItem item) {
+    final available = item.isAvailable;
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -775,9 +815,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
-          available
-              ? 'Tersedia ${entry.item.availableStock} ${entry.unit}'
-              : 'Stok Habis',
+          available ? 'Tersedia ${item.stokTersedia}' : 'Stok Habis',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
@@ -790,7 +828,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
     );
   }
 
-  Widget _buildRuleLine(_CatalogEntry entry) {
+  Widget _buildRuleLine(InventoryItem item) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -798,7 +836,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
         const SizedBox(width: 4),
         Expanded(
           child: Text(
-            entry.rule,
+            'Jumlah mengikuti stok tersedia',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
@@ -817,7 +855,26 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
     );
   }
 
+  IconData _iconForCategory(String category) {
+    switch (category.toLowerCase()) {
+      case 'perlengkapan acara':
+        return Icons.chair_alt_rounded;
+      case 'elektronik':
+        return Icons.speaker_rounded;
+      case 'peralatan kerja':
+        return Icons.agriculture_rounded;
+      case 'tenda & panggung':
+        return Icons.campaign_rounded;
+      case 'kebersihan':
+        return Icons.cleaning_services_rounded;
+      default:
+        return Icons.inventory_2_rounded;
+    }
+  }
+
   Widget _buildEmptyState() {
+    final hasInventory = _items.isEmpty;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 30, 20, 28),
       decoration: BoxDecoration(
@@ -834,12 +891,17 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
               color: _greenSoft,
               shape: BoxShape.circle,
             ),
-            child:
-                const Icon(Icons.search_off_rounded, color: _green, size: 27),
+            child: Icon(
+              hasInventory
+                  ? Icons.inventory_2_outlined
+                  : Icons.search_off_rounded,
+              color: _green,
+              size: 27,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
-            'Barang tidak ditemukan',
+            hasInventory ? 'Belum Ada Aset' : 'Barang tidak ditemukan',
             style: GoogleFonts.plusJakartaSans(
               color: _text,
               fontSize: 14,
@@ -848,7 +910,10 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
           ),
           const SizedBox(height: 5),
           Text(
-            'Coba kata kunci lain atau ubah kategori pencarian.',
+            hasInventory
+                ? 'Katalog akan muncul setelah pengurus menambahkan aset '
+                    'inventaris.'
+                : 'Coba kata kunci lain atau ubah kategori pencarian.',
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               color: _muted,
@@ -856,24 +921,26 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 13),
-          TextButton(
-            onPressed: () {
-              _searchController.clear();
-              setState(() {
-                _selectedCategory = 'Semua';
-                _onlyAvailable = false;
-              });
-            },
-            child: Text(
-              'Reset Pencarian',
-              style: GoogleFonts.inter(
-                color: _green,
-                fontWeight: FontWeight.w800,
-                fontSize: 11,
+          if (!hasInventory) ...[
+            const SizedBox(height: 13),
+            TextButton(
+              onPressed: () {
+                _searchController.clear();
+                setState(() {
+                  _selectedCategory = 'Semua';
+                  _onlyAvailable = false;
+                });
+              },
+              child: Text(
+                'Reset Pencarian',
+                style: GoogleFonts.inter(
+                  color: _green,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -896,8 +963,11 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
               color: Color(0xFFE0E4FF),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.badge_outlined,
-                color: Color(0xFF5366A5), size: 17),
+            child: const Icon(
+              Icons.badge_outlined,
+              color: Color(0xFF5366A5),
+              size: 17,
+            ),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -905,7 +975,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Aturan Peminjaman Sarana RT 05',
+                  'Aturan Peminjaman Sarana RT',
                   style: GoogleFonts.plusJakartaSans(
                     color: _text,
                     fontSize: 11,
@@ -914,7 +984,7 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Peminjaman bebas biaya untuk warga terdaftar di RT 05. '
+                  'Peminjaman bebas biaya untuk warga terdaftar. '
                   'Masa pinjam maksimal 3 hari berturut-turut. '
                   'Jumlah barang mengikuti stok tersedia.',
                   style: GoogleFonts.inter(
@@ -1002,7 +1072,9 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
                       title: Text(
                         'Tampilkan barang tersedia saja',
                         style: GoogleFonts.inter(
-                            fontSize: 12, fontWeight: FontWeight.w600),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       subtitle: Text(
                         'Sembunyikan barang yang stoknya habis',
@@ -1020,7 +1092,9 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
                       title: Text(
                         'Prioritaskan barang tersedia',
                         style: GoogleFonts.inter(
-                            fontSize: 12, fontWeight: FontWeight.w600),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       subtitle: Text(
                         'Barang tersedia ditampilkan lebih dahulu',
@@ -1044,7 +1118,9 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
                         ),
                         child: Text(
                           'Terapkan Filter',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.w800),
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ),
@@ -1057,62 +1133,4 @@ class _InventoryCatalogPageState extends State<InventoryCatalogPage> {
       },
     );
   }
-
-  void _openLoanForm(_CatalogEntry entry) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => LoanFormPage(
-          item: entry.item,
-          imageUrl: entry.imageUrl,
-        ),
-      ),
-    );
-  }
-
-  void _toggleReminder(_CatalogEntry entry, bool alreadyAdded) {
-    setState(() {
-      if (alreadyAdded) {
-        _reminderItems.remove(entry.item.id);
-      } else {
-        _reminderItems.add(entry.item.id);
-      }
-    });
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            alreadyAdded
-                ? 'Pengingat ${entry.item.name} dibatalkan.'
-                : 'Pengingat ditambahkan (simulasi lokal).',
-          ),
-        ),
-      );
-  }
-}
-
-class _CatalogEntry {
-  const _CatalogEntry({
-    required this.item,
-    this.imageUrl,
-    required this.imageLabel,
-    required this.unit,
-    required this.icon,
-    required this.rule,
-    this.note,
-    this.noteIcon,
-    this.noteColor,
-  });
-
-  final InventoryItem item;
-  final String? imageUrl;
-  final String imageLabel;
-  final String unit;
-  final IconData icon;
-  final String rule;
-  final String? note;
-  final IconData? noteIcon;
-  final Color? noteColor;
 }

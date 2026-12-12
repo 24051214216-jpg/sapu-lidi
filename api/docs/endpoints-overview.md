@@ -146,11 +146,39 @@ Contoh response (diringkas):
 }
 ```
 
+## Inventaris
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/inventory/assets` | - (query `kategori`, `limit` opsional) | Bearer | Katalog aset aktif; warga melihat info dan ketersediaan |
+| GET | `/inventory/assets/{id}` | - | Bearer | Detail satu aset; 404 jika tidak ada |
+| GET | `/loans` | - (query `status`, `limit` opsional) | Bearer | Warga: permohonan miliknya. `KETUA_RT`/`KOORDINATOR`: seluruh permohonan |
+| POST | `/loans` | `assetId`, `jumlahPinjam`, `tanggalMulai`, `tanggalSelesai` | Bearer (WARGA) | Menyimpan pengajuan baru, status awal `DIAJUKAN` |
+| PATCH | `/loans/{id}/status` | `status` | Bearer (KETUA_RT) | Mengubah status sesuai transisi yang diizinkan |
+
+Aturan bisnis dan validasi:
+
+- `assetId` harus UUID; `jumlahPinjak` harus bilangan bulat >= 1 dan
+  harus tidak lebih besar dari stok tersedia (409 bila melebihi).
+- Tanggal (`tanggalMulai`, `tanggalSelesai`) format `YYYY-MM-DD`; durasi
+  maksimal 3 hari; tanggal mulai tidak boleh di masa lalu.
+- Status yang diizinkan: `DIAJUKAN`, `DISETUJUI`, `DITOLAK`,
+  `DIKEMBALIKAN` (sesuai `public."AssetLoan".status`).
+- Transisi: `DIAJUKAN` -> `DISETUJUI`/`DITOLAK`; `DISETUJUI` -> `DIKEMBALIKAN`;
+  `DITOLAK` dan `DIKEMBALIKAN` bersifat final.
+- Persetujuan (`DISETUJUI`) mengurangi `Asset.stokTersedia` secara
+  atomik; pengembalian (`DIKEMBALIKAN`) mengembalikannya. Tolak
+  (`DITOLAK`) tidak mengubah stok.
+- Hanya `KETUA_RT` yang dapat mengubah status. Hanya `WARGA` yang
+  dapat mengajukan peminjaman.
+- Tidak ada kolom lokasi, keterangan tambahan, denda, atau alur persetujuan
+  berjenjang di skema; fitur tersebut tidak diklaim tersedia.
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (inventaris, absensi, agenda, berita, SOS, notifikasi,
-admin) **belum tersedia**.
+Endpoint modul lain (absensi, agenda, berita, SOS, notifikasi, admin)
+**belum tersedia**.

@@ -321,7 +321,7 @@ class _MainShellPageState extends State<MainShellPage> {
         return FinancePage(user: _user);
 
       case 2:
-        return const InventoryCatalogPage();
+        return InventoryCatalogPage(user: _user);
 
       case 3:
         return _ServicesPage(
