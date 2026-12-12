@@ -10,6 +10,7 @@ import letterRoutes from './routes/v1/letters.routes.js';
 import loanRoutes from './routes/v1/loans.routes.js';
 import emergencyRoutes from './routes/v1/emergencies.routes.js';
 import agendaRoutes from './routes/v1/agendas.routes.js';
+import attendanceRoutes from './routes/v1/attendances.routes.js';
 
 const app = express();
 
@@ -41,6 +42,7 @@ app.use('/api/v1/letters', letterRoutes);
 app.use('/api/v1/loans', loanRoutes);
 app.use('/api/v1/emergencies', emergencyRoutes);
 app.use('/api/v1/events', agendaRoutes);
+app.use('/api/v1/attendances', attendanceRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({

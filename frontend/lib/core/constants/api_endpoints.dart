@@ -35,6 +35,9 @@ abstract final class ApiEndpoints {
 
   // Agenda kegiatan.
   static const String events = '/events';
+
+  // Absensi kegiatan.
+  static const String attendances = '/attendances';
   // Health check.
   static const String health = '/health';
 }

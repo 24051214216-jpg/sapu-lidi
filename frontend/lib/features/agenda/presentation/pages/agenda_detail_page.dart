@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../attendance/presentation/pages/attendance_camera_page.dart';
+import '../../../attendance/presentation/pages/attendance_history_page.dart';
 import '../../domain/entities/agenda.dart';
 import '../../domain/repositories/agenda_repository.dart';
 import '../../domain/usecases/get_agenda_detail.dart';
@@ -112,11 +114,16 @@ class _AgendaDetailPageState extends State<AgendaDetailPage> {
     }
   }
 
+  String get _role => widget.user['role']?.toString() ?? 'WARGA';
+
+  bool get _isStaffViewer =>
+      ['KETUA_RT', 'KOORDINATOR', 'PETUGAS_KEAMANAN'].contains(_role);
+
   String get _attendanceNote {
     if (_event.isAttendanceOpen) {
       return 'Kegiatan sedang berlangsung dan titik lokasi tercatat. '
-          'Fitur absensi sedang disiapkan pada tahap berikutnya; '
-          'saat ini absensi belum dapat dilakukan.';
+          'Ambil selfie dan lokasi GPS untuk mencatat absensi '
+          '(validasi radius 100 meter di server).';
     }
 
     if (_event.isOngoing) {
@@ -385,6 +392,72 @@ class _AgendaDetailPageState extends State<AgendaDetailPage> {
                           color: _muted,
                         ),
                       ),
+                      if (_event.isAttendanceOpen && _role == 'WARGA') ...[
+                        const SizedBox(height: 11),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AttendanceCameraPage(
+                                    event: _event,
+                                    user: widget.user,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.photo_camera_front_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('Absen Sekarang'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _greenDark,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_isStaffViewer) ...[
+                        const SizedBox(height: 11),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AttendanceHistoryPage(
+                                    user: widget.user,
+                                    eventId: _event.id,
+                                    eventTitle: _event.judul,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.fact_check_outlined,
+                              size: 17,
+                            ),
+                            label: const Text('Lihat Absensi Kegiatan'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _greenDark,
+                              side: const BorderSide(color: _green),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

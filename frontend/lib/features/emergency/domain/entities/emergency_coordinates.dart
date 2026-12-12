@@ -1,12 +1,21 @@
-/// Koordinat target laporan SOS.
+/// Koordinat target laporan SOS dan absensi.
 class EmergencyCoordinates {
   const EmergencyCoordinates({
     required this.latitude,
     required this.longitude,
+    this.isMocked = false,
+    this.accuracyMeters,
   });
 
   final double latitude;
   final double longitude;
+
+  /// Laporan OS bahwa posisi berasal dari mock provider (Android).
+  /// Di web platform selalu false dan tidak berarti lokasi pasti asli.
+  final bool isMocked;
+
+  /// Perkiraan akurasi horizontal dalam meter, bila tersedia.
+  final double? accuracyMeters;
 
   bool get isValid =>
       latitude >= -90 &&

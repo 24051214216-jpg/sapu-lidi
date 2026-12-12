@@ -68,4 +68,9 @@ export const env = Object.freeze({
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
+  attendance: {
+    // Direktori privat foto selfie. Kosong berarti memakai default
+    // <backend>/storage/attendance.
+    uploadDir: process.env.ATTENDANCE_UPLOAD_DIR?.trim() || '',
+  },
 });

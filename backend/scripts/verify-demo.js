@@ -13,6 +13,7 @@
  * 7. katalog inventaris dan riwayat peminjaman.
  * 8. daftar laporan SOS.
  * 9. daftar kegiatan agenda.
+ * 10. daftar absensi.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -208,6 +209,21 @@ async function run() {
     Array.isArray(eventList)
       ? `${eventList.length} kegiatan`
       : events.body?.message,
+  );
+
+  const attendances = await requestJson('/api/v1/attendances', {
+    headers: authHeaders,
+  });
+  const attendanceList = attendances.body?.data?.attendances;
+
+  record(
+    'Daftar absensi',
+    attendances.response.ok &&
+      attendances.body?.success === true &&
+      Array.isArray(attendanceList),
+    Array.isArray(attendanceList)
+      ? `${attendanceList.length} absensi`
+      : attendances.body?.message,
   );
 }
 

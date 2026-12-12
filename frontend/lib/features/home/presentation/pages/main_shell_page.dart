@@ -16,6 +16,7 @@ import '../../../aspiration/presentation/pages/aspirasi_page.dart';
 import '../../../news/presentation/pages/berita_page.dart';
 import '../../../emergency/presentation/pages/sos_page.dart';
 import '../../../agenda/presentation/pages/agenda_list_page.dart';
+import '../../../attendance/presentation/pages/attendance_history_page.dart';
 import 'home_page.dart';
 
 class MainShellPage extends StatefulWidget {
@@ -290,6 +291,14 @@ class _MainShellPageState extends State<MainShellPage> {
     );
   }
 
+  void _openAttendanceHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AttendanceHistoryPage(user: _user),
+      ),
+    );
+  }
+
   // ============================================================
   // JUDUL HALAMAN
   // ============================================================
@@ -339,6 +348,7 @@ class _MainShellPageState extends State<MainShellPage> {
           onOpenAspirasi: _openAspirasi,
           onOpenInventory: _openInventory,
           onOpenAgenda: _openAgenda,
+          onOpenAttendanceHistory: _openAttendanceHistory,
         );
 
       case 4:
@@ -753,6 +763,7 @@ class _ServicesPage extends StatelessWidget {
     required this.onOpenAspirasi,
     required this.onOpenInventory,
     required this.onOpenAgenda,
+    required this.onOpenAttendanceHistory,
   });
 
   final VoidCallback onOpenESurat;
@@ -760,6 +771,7 @@ class _ServicesPage extends StatelessWidget {
   final VoidCallback onOpenAspirasi;
   final VoidCallback onOpenInventory;
   final VoidCallback onOpenAgenda;
+  final VoidCallback onOpenAttendanceHistory;
 
   static const Color _green = Color(0xFF107C41);
   static const Color _text = Color(0xFF17251C);
@@ -791,6 +803,12 @@ class _ServicesPage extends StatelessWidget {
         title: 'Agenda Kegiatan',
         description: 'Jadwal kegiatan RT/RW dan kehadiran.',
         onTap: onOpenAgenda,
+      ),
+      (
+        icon: Icons.fact_check_outlined,
+        title: 'Riwayat Absensi',
+        description: 'Catatan kehadiran kegiatan warga.',
+        onTap: onOpenAttendanceHistory,
       ),
       (
         icon: Icons.forum_outlined,

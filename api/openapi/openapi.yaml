@@ -807,6 +807,115 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /attendances:
+    get:
+      tags: [Absensi]
+      summary: Daftar absensi
+      description: >
+        Warga hanya melihat absensi miliknya. Peran `KETUA_RT`,
+        `KOORDINATOR`, dan `PETUGAS_KEAMANAN` melihat seluruh absensi.
+        Query opsional `eventId` dan `limit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: eventId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Daftar absensi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      attendances:
+                        type: array
+                        items: { $ref: '#/components/schemas/Attendance' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Absensi]
+      summary: Mencatat absensi dengan foto selfie (khusus warga)
+      description: >
+        Memakai `multipart/form-data` dengan field `eventId`, `latitude`,
+        `longitude`, `isMocked` (`true`/`false`), dan berkas `foto`
+        (JPEG/WebP, maks 5 MB). Hanya `WARGA` yang dapat mengirim.
+        Kegiatan wajib sedang berlangsung dan memiliki koordinat
+        (bila tidak, 409). Jarak Haversine ke titik kegiatan wajib
+        maksimal 100 meter (di luar radius: 403). Duplikat absensi
+        untuk kegiatan yang sama: 409. Flag `isMocked` dicatat apa
+        adanya dari perangkat dan tidak otomatis menolak; di web flag
+        ini tidak dapat diandalkan. Waktu absensi berasal dari server.
+        Foto disimpan pada private storage dengan nama acak; database
+        hanya menyimpan path relatif pada `fotoSelfie`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CreateAttendanceRequest' }
+      responses:
+        '201':
+          description: Absensi tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      attendance: { $ref: '#/components/schemas/Attendance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413':
+          description: Foto melebihi batas 5 MB
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /attendances/{id}/photo:
+    get:
+      tags: [Absensi]
+      summary: Mengambil foto selfie absensi
+      description: >
+        Foto hanya disajikan melalui endpoint terautentikasi ini kepada
+        pemilik absensi atau peran `KETUA_RT`/`KOORDINATOR`/
+        `PETUGAS_KEAMANAN`. Tidak ada penyajian berkas statis publik.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Berkas foto
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /health:
     get:
       tags: [Health]
@@ -1073,6 +1182,33 @@ components:
         isAttendanceOpen: { type: boolean }
         createdAt: { type: string, format: date-time, nullable: true }
         updatedAt: { type: string, format: date-time, nullable: true }
+    CreateAttendanceRequest:
+      type: object
+      required: [eventId, latitude, longitude, foto]
+      properties:
+        eventId: { type: string, format: uuid }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        isMocked: { type: string, enum: ['true', 'false'], default: 'false' }
+        foto: { type: string, format: binary, description: 'JPEG/WebP maksimal 5 MB' }
+    Attendance:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        fotoSelfie: { type: string, description: 'Path relatif berkas pada private storage' }
+        isMocked: { type: boolean }
+        latitude: { type: number }
+        longitude: { type: number }
+        waktuAbsen: { type: string, format: date-time, nullable: true }
+        namaPeserta: { type: string, nullable: true }
+        noHpPeserta: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        eventJudul: { type: string, nullable: true }
+        eventLokasi: { type: string, nullable: true }
+        distanceMeters: { type: integer, description: 'Hanya pada respons pembuatan absensi' }
     SuccessEnvelope:
       type: object
       properties:

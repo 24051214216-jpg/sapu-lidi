@@ -17,10 +17,10 @@ bukan rencana.
 | Inventaris | Form, `GET /inventory/assets`, `GET /inventory/assets/{id}`, `GET/POST /loans`, `PATCH /loans/{id}/status` | Berjalan |
 | SOS | Form, `GET/POST /emergencies`, `PATCH /emergencies/{id}/status` | Berjalan |
 | Agenda | `GET /events`, `GET /events/{id}` (read-only) | Berjalan |
+| Absensi | `GET/POST /attendances` (multipart), `GET /attendances/{id}/photo` | Berjalan |
 | Logout | Kembali ke onboarding dan sesi lokal dihapus | Berjalan |
 
-Modul absensi belum memiliki UI/API (halaman absensi masih kosong), dan
-berita serta aspirasi masih menampilkan data simulasi lokal. Jangan
+Modul berita dan aspirasi masih menampilkan data simulasi lokal. Jangan
 mengklaim modul tersebut sudah terhubung ke database.
 
 ## Persiapan sekali di awal
@@ -109,13 +109,19 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    bahwa status `DIAJUKAN` dapat diproses Ketua RT (setujui/menolak), dan
    setelah `DISETUJUI` boleh ditandai `DIKEMBALIKAN`; stok berubah
    sesuai status.
-8. **Agenda** - buka menu Layanan lalu "Agenda Kegiatan" (atau kartu
-   agenda di Beranda). Tunjukkan daftar kegiatan dari database beserta
-   chip statusnya (Akan Datang/Berlangsung/Selesai, diturunkan dari
-   jadwal). Ketuk satu kegiatan untuk melihat detail (jadwal, lokasi,
-   koordinat bila tercatat) dan catatan absensinya. Jelaskan bahwa
-   agenda pada tahap ini read-only dan fitur absensi adalah tahap
-   berikutnya.
+8. **Agenda & Absensi** - buka menu Layanan lalu "Agenda Kegiatan"
+   (atau kartu agenda di Beranda). Tunjukkan daftar kegiatan dari
+   database beserta chip statusnya (Akan Datang/Berlangsung/Selesai,
+   diturunkan dari jadwal). Ketuk kegiatan demonstrasi yang sedang
+   berlangsung ("Kerja Bakti Hari Ini (Demo)"), lalu "Absen Sekarang":
+   ambil selfie dari kamera, ambil lokasi GPS, dan kirim. Server
+   memvalidasi radius 100 meter terhadap titik kegiatan dan mencatat
+   waktu absensi dari server. Di browser desktop, pemilih kamera dapat
+   menampilkan pilihan berkas — jelaskan batasannya dengan jujur di
+   presentasi. Buka "Riwayat Absensi" untuk melihat catatan dan foto
+   selfie yang hanya dapat dibuka akun berwenang. Jelaskan bahwa
+   agenda tetap read-only (belum ada endpoint kelola kegiatan) dan
+   deteksi mock GPS di web tidak dapat diandalkan.
 9. **SOS** - dari dashboard buka tombol SOS. Pilih kategori, ketuk
    "Ambil Lokasi GPS" (izinkan akses lokasi; bila ditolak, isi koordinat
    manual, misalnya latitude `-7.335000` dan longitude `112.740000`),
@@ -157,7 +163,7 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 - [ ] `/api/health` merespons.
 - [ ] Flutter Web terbuka di port 5000.
 - [ ] Login akun demo berhasil dan saldo tampil.
-- [ ] `npm run verify:demo` di `backend/` menampilkan sepuluh pemeriksaan OK.
+- [ ] `npm run verify:demo` di `backend/` menampilkan sebelas pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.
@@ -166,6 +172,6 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 
 Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
 end-to-end adalah autentikasi, profil, keuangan read-only, buku tamu, e-surat,
-inventaris, SOS, dan agenda (read-only). Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
+inventaris, SOS, agenda (read-only), dan absensi. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
 pada tahap berikutnya. Database dan API sudah dipisahkan sehingga penambahan
 modul tidak mengubah arsitektur.

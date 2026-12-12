@@ -49,6 +49,8 @@ class DeviceLocationDataSource {
       final coordinates = EmergencyCoordinates(
         latitude: position.latitude,
         longitude: position.longitude,
+        isMocked: position.isMocked,
+        accuracyMeters: position.accuracy,
       );
 
       if (!coordinates.isValid) {

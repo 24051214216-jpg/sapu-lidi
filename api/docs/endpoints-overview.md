@@ -284,11 +284,59 @@ Contoh response (diringkas):
 }
 ```
 
+## Absensi
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/attendances` | - (query `eventId`, `limit` opsional) | Bearer | Warga: absensi miliknya. `KETUA_RT`/`KOORDINATOR`/`PETUGAS_KEAMANAN`: seluruh absensi |
+| POST | `/attendances` | multipart: `eventId`, `latitude`, `longitude`, `isMocked`, berkas `foto` | Bearer (WARGA) | Mencatat absensi + foto selfie pada private storage |
+| GET | `/attendances/{id}/photo` | - | Bearer (pemilik/petugas) | Mengambil foto selfie (satu-satunya jalur penyajian foto) |
+
+Aturan bisnis dan validasi:
+
+- Hanya `WARGA` yang dapat mengirim absensi; satu absensi per warga per
+  kegiatan (duplikat → 409).
+- Kegiatan harus sedang berlangsung (menurut waktu server) dan memiliki
+  `latitude`/`longitude`. Kegiatan tanpa koordinat → 409.
+- Jarak Haversine dari koordinat perangkat ke titik kegiatan wajib
+  maksimal **100 meter**; di luar radius → **403**. Pengujian mencakup
+  titik di dalam radius, tepat 100 meter, dan di luar radius.
+- Foto wajib JPEG/WebP maksimal 5 MB. MIME dan **magic bytes**
+  divalidasi di server; berkas yang gagal validasi (termasuk dari
+  penolakan geofence/duplikat/database) dihapus dari storage. Foto
+  disimpan dengan nama acak (`crypto.randomUUID`) pada direktori privat
+  (`ATTENDANCE_UPLOAD_DIR`, default `<backend>/storage/attendance`);
+  database hanya menyimpan **path relatif** pada `fotoSelfie` — tidak
+  ada base64 dan tidak ada `express.static` publik.
+- `waktuAbsen` selalu berasal dari server (`CURRENT_TIMESTAMP`).
+- `isMocked` dicatat apa adanya dari `Position.isMocked` perangkat dan
+  **tidak** otomatis menolak absensi; daftar absensi menampilkan
+  indikator peringatan mock GPS kepada petugas. Di Flutter Web deteksi
+  mock GPS tidak dapat diandalkan: `isMocked=false` di web tidak berarti
+  lokasi pasti asli, dan di desktop Chrome pemilih kamera dapat
+  menampilkan pilihan berkas (foto terpilih belum tentu selfie langsung
+  dari kamera).
+- Foto hanya dapat dibuka pemilik absensi atau
+  `KETUA_RT`/`KOORDINATOR`/`PETUGAS_KEAMANAN` melalui
+  `GET /attendances/{id}/photo` dengan header `Cache-Control: private`.
+- Android memerlukan izin `CAMERA`, `ACCESS_FINE_LOCATION`, dan
+  `ACCESS_COARSE_LOCATION` (tanpa background location).
+
+Contoh field multipart:
+
+```text
+eventId=51111111-1111-4111-8111-111111111104
+latitude=-6.194400
+longitude=106.822900
+isMocked=false
+foto=<berkas JPEG/WebP>
+```
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (absensi, berita, notifikasi, admin)
+Endpoint modul lain (berita, notifikasi, admin)
 **belum tersedia**.

@@ -16,6 +16,7 @@ Thumbs.db
 # Artefak lokal/patch yang tidak boleh masuk repository
 /_backups/
 /backend/_backup_before_*/
+/backend/storage/
 /*_patch/
 /sapu-lidi/
 /*.zip

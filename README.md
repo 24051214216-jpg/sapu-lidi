@@ -24,7 +24,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
 | Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
-| Absensi, berita, aspirasi | UI absensi masih kosong; berita/aspirasi masih simulasi lokal dan belum punya API |
+| Berita, aspirasi | Masih simulasi lokal dan belum punya API |
 | Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
@@ -138,6 +138,9 @@ Base URL: `/api/v1`.
 | PATCH | `/emergencies/{id}/status` | Bearer (KETUA_RT/PETUGAS_KEAMANAN) | Memproses/menyelesaikan laporan SOS |
 | GET | `/events` | Bearer | Daftar kegiatan agenda (filter status/`attendanceOpen`) |
 | GET | `/events/{id}` | Bearer | Detail satu kegiatan |
+| GET | `/attendances` | Bearer | Riwayat absensi sesuai peran |
+| POST | `/attendances` | Bearer (WARGA) | Absensi multipart (selfie + GPS, geofence 100 m) |
+| GET | `/attendances/{id}/photo` | Bearer (pemilik/petugas) | Foto selfie absensi (privat, terautentikasi) |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 
@@ -166,8 +169,12 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 ## Batasan yang diketahui
 
 - Modul bisnis selain autentikasi, keuangan read-only, buku tamu, e-surat,
-  inventaris, SOS, dan agenda read-only belum punya API. Agenda belum dapat
-  dibuat/diubah lewat API pada tahap ini.
+  inventaris, SOS, agenda read-only, dan absensi belum punya API. Agenda
+  belum dapat dibuat/diubah lewat API pada tahap ini.
+- Deteksi mock GPS di Flutter Web tidak dapat diandalkan; flag `isMocked`
+  hanya dicatat dari perangkat dan tidak otomatis menolak absensi. Foto
+  absensi disimpan pada private storage server (bukan di database) dan
+  hanya disajikan melalui endpoint terautentikasi.
 - SOS belum memiliki push notification, WhatsApp, atau SMS. Laporan yang
   tersimpan hanya tercatat di server dan dapat dipantau pada dashboard
   petugas; bukan layanan tanggap darurat real-time.
