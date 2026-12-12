@@ -184,6 +184,26 @@ VALUES
     NOW() + INTERVAL '5 days' + INTERVAL '3 hours',
     -6.1944000, 106.8229000,
     NOW(), NOW()
+  ),
+  (
+    '51111111-1111-4111-8111-111111111104',
+    'Kerja Bakti Hari Ini (Demo)',
+    'Kegiatan demonstrasi yang sedang berlangsung agar alur absensi dapat diuji.',
+    'Lapangan RT 05',
+    NOW() - INTERVAL '1 hour',
+    NOW() + INTERVAL '3 hours',
+    -6.1944000, 106.8229000,
+    NOW(), NOW()
+  ),
+  (
+    '51111111-1111-4111-8111-111111111105',
+    'Sosialisasi Program (Demo Tanpa Lokasi)',
+    'Kegiatan demonstrasi tanpa titik koordinat; absensi tidak dapat dibuka untuk kegiatan ini.',
+    'Balai RW 08',
+    NOW() + INTERVAL '1 day',
+    NOW() + INTERVAL '1 day' + INTERVAL '2 hours',
+    NULL, NULL,
+    NOW(), NOW()
   )
 ON CONFLICT (id) DO NOTHING;
 

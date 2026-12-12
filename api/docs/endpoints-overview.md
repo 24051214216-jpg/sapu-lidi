@@ -232,11 +232,63 @@ Contoh response (diringkas):
 }
 ```
 
+## Agenda / Kegiatan
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/events` | - (query `status`, `attendanceOpen`, `limit` opsional) | Bearer | Daftar kegiatan aktif; status diturunkan dari jadwal |
+| GET | `/events/{id}` | - | Bearer | Detail satu kegiatan; 404 jika tidak ada/terhapus |
+
+Aturan bisnis dan validasi:
+
+- Tahap ini **read-only**. Belum ada endpoint membuat/mengubah/menghapus
+  kegiatan.
+- Semua peran terdaftar yang terautentikasi dapat membaca agenda.
+- Tabel `public."Event"` tidak memiliki kolom status. Status respons
+  diturunkan dari waktu server: sebelum `"mulaiAt"` = `AKAN_DATANG`,
+  selama rentang `"mulaiAt"`–`"selesaiAt"` = `BERLANGSUNG`, setelahnya
+  = `SELESAI`.
+- `attendanceOpen=true` hanya mengembalikan kegiatan yang sedang
+  berlangsung **dan** memiliki `latitude`/`longitude`. Kolom koordinat
+  kegiatan bersifat nullable; bila kosong, absensi untuk kegiatan itu
+  tidak dapat dibuka.
+- Kegiatan yang soft-deleted (`"deletedAt"` terisi) tidak tampil dan
+  detailnya mengembalikan 404.
+- Urutan daftar: kegiatan yang akan datang/berlangsung dulu (urut
+  `"mulaiAt"`), lalu kegiatan selesai.
+
+Contoh response (diringkas):
+
+```json
+{
+  "success": true,
+  "message": "Daftar kegiatan berhasil diambil.",
+  "data": {
+    "events": [
+      {
+        "id": "51111111-1111-4111-8111-111111111104",
+        "judul": "Kerja Bakti Hari Ini (Demo)",
+        "lokasi": "Lapangan RT 05",
+        "mulaiAt": "2026-12-12T07:00:00.000Z",
+        "selesaiAt": "2026-12-12T12:00:00.000Z",
+        "latitude": -6.1944,
+        "longitude": 106.8229,
+        "hasLocation": true,
+        "status": "BERLANGSUNG",
+        "statusLabel": "Berlangsung",
+        "isAttendanceOpen": true
+      }
+    ],
+    "total": 1
+  }
+}
+```
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (absensi, agenda, berita, notifikasi, admin)
+Endpoint modul lain (absensi, berita, notifikasi, admin)
 **belum tersedia**.

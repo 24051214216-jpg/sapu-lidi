@@ -732,6 +732,81 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /events:
+    get:
+      tags: [Agenda]
+      summary: Daftar kegiatan agenda
+      description: >
+        Semua pengguna terautentikasi dapat melihat daftar kegiatan aktif
+        (tidak terhapus). Status diturunkan dari jadwal karena tabel
+        `Event` tidak memiliki kolom status. Query opsional `status`
+        (`AKAN_DATANG`/`BERLANGSUNG`/`SELESAI`), `attendanceOpen=true`
+        untuk hanya kegiatan yang sedang berlangsung dan memiliki
+        koordinat, dan `limit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [AKAN_DATANG, BERLANGSUNG, SELESAI] }
+        - in: query
+          name: attendanceOpen
+          schema: { type: boolean, default: false }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Daftar kegiatan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      events:
+                        type: array
+                        items: { $ref: '#/components/schemas/AgendaEvent' }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /events/{id}:
+    get:
+      tags: [Agenda]
+      summary: Detail satu kegiatan
+      description: >
+        Mengembalikan detail satu kegiatan aktif berdasarkan `id`.
+        Kegiatan yang sudah soft-deleted atau tidak ada mengembalikan 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detail kegiatan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      event: { $ref: '#/components/schemas/AgendaEvent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /health:
     get:
       tags: [Health]
@@ -977,6 +1052,25 @@ components:
         noHpPemohon: { type: string, nullable: true }
         blokRumah: { type: string, nullable: true }
         noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AgendaEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        judul: { type: string }
+        deskripsi: { type: string }
+        lokasi: { type: string }
+        mulaiAt: { type: string, format: date-time }
+        selesaiAt: { type: string, format: date-time }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        hasLocation: { type: boolean }
+        status:
+          type: string
+          enum: [AKAN_DATANG, BERLANGSUNG, SELESAI]
+        statusLabel: { type: string }
+        isAttendanceOpen: { type: boolean }
         createdAt: { type: string, format: date-time, nullable: true }
         updatedAt: { type: string, format: date-time, nullable: true }
     SuccessEnvelope:

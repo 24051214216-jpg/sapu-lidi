@@ -24,7 +24,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
 | Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
-| Absensi, berita, aspirasi | UI ada, masih simulasi lokal dan belum punya API |
+| Absensi, berita, aspirasi | UI absensi masih kosong; berita/aspirasi masih simulasi lokal dan belum punya API |
 | Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
@@ -136,6 +136,8 @@ Base URL: `/api/v1`.
 | GET | `/emergencies` | Bearer | Laporan SOS sesuai peran |
 | POST | `/emergencies` | Bearer (WARGA) | Mengirim laporan SOS (rate limit 5/menit/IP) |
 | PATCH | `/emergencies/{id}/status` | Bearer (KETUA_RT/PETUGAS_KEAMANAN) | Memproses/menyelesaikan laporan SOS |
+| GET | `/events` | Bearer | Daftar kegiatan agenda (filter status/`attendanceOpen`) |
+| GET | `/events/{id}` | Bearer | Detail satu kegiatan |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 
@@ -164,7 +166,8 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 ## Batasan yang diketahui
 
 - Modul bisnis selain autentikasi, keuangan read-only, buku tamu, e-surat,
-  inventaris, dan SOS belum punya API.
+  inventaris, SOS, dan agenda read-only belum punya API. Agenda belum dapat
+  dibuat/diubah lewat API pada tahap ini.
 - SOS belum memiliki push notification, WhatsApp, atau SMS. Laporan yang
   tersimpan hanya tercatat di server dan dapat dipantau pada dashboard
   petugas; bukan layanan tanggap darurat real-time.

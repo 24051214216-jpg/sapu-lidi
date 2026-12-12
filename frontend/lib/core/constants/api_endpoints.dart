@@ -32,6 +32,9 @@ abstract final class ApiEndpoints {
 
   // Laporan SOS.
   static const String emergencies = '/emergencies';
+
+  // Agenda kegiatan.
+  static const String events = '/events';
   // Health check.
   static const String health = '/health';
 }

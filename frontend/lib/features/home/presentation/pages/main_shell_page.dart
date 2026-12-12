@@ -15,6 +15,7 @@ import '../../../guest_book/presentation/pages/guest_book_page.dart';
 import '../../../aspiration/presentation/pages/aspirasi_page.dart';
 import '../../../news/presentation/pages/berita_page.dart';
 import '../../../emergency/presentation/pages/sos_page.dart';
+import '../../../agenda/presentation/pages/agenda_list_page.dart';
 import 'home_page.dart';
 
 class MainShellPage extends StatefulWidget {
@@ -281,6 +282,14 @@ class _MainShellPageState extends State<MainShellPage> {
     );
   }
 
+  void _openAgenda() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AgendaListPage(user: _user),
+      ),
+    );
+  }
+
   // ============================================================
   // JUDUL HALAMAN
   // ============================================================
@@ -329,6 +338,7 @@ class _MainShellPageState extends State<MainShellPage> {
           onOpenGuestBook: _openGuestBook,
           onOpenAspirasi: _openAspirasi,
           onOpenInventory: _openInventory,
+          onOpenAgenda: _openAgenda,
         );
 
       case 4:
@@ -742,12 +752,14 @@ class _ServicesPage extends StatelessWidget {
     required this.onOpenGuestBook,
     required this.onOpenAspirasi,
     required this.onOpenInventory,
+    required this.onOpenAgenda,
   });
 
   final VoidCallback onOpenESurat;
   final VoidCallback onOpenGuestBook;
   final VoidCallback onOpenAspirasi;
   final VoidCallback onOpenInventory;
+  final VoidCallback onOpenAgenda;
 
   static const Color _green = Color(0xFF107C41);
   static const Color _text = Color(0xFF17251C);
@@ -773,6 +785,12 @@ class _ServicesPage extends StatelessWidget {
         title: 'Lapor Tamu',
         description: 'Pelaporan informasi tamu lingkungan.',
         onTap: onOpenGuestBook,
+      ),
+      (
+        icon: Icons.event_rounded,
+        title: 'Agenda Kegiatan',
+        description: 'Jadwal kegiatan RT/RW dan kehadiran.',
+        onTap: onOpenAgenda,
       ),
       (
         icon: Icons.forum_outlined,

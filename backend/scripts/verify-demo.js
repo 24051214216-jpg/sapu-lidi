@@ -12,6 +12,7 @@
  * 6. katalog dan riwayat e-surat.
  * 7. katalog inventaris dan riwayat peminjaman.
  * 8. daftar laporan SOS.
+ * 9. daftar kegiatan agenda.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -192,6 +193,21 @@ async function run() {
     Array.isArray(emergencyList)
       ? `${emergencyList.length} laporan`
       : emergencies.body?.message,
+  );
+
+  const events = await requestJson('/api/v1/events', {
+    headers: authHeaders,
+  });
+  const eventList = events.body?.data?.events;
+
+  record(
+    'Daftar kegiatan agenda',
+    events.response.ok &&
+      events.body?.success === true &&
+      Array.isArray(eventList),
+    Array.isArray(eventList)
+      ? `${eventList.length} kegiatan`
+      : events.body?.message,
   );
 }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../agenda/presentation/pages/agenda_list_page.dart';
 import '../../../finance/data/models/finance_summary_model.dart';
 
 class HomePage extends StatelessWidget {
@@ -88,7 +89,7 @@ class HomePage extends StatelessWidget {
                 const SizedBox(height: 25),
                 _buildFinanceCard(context),
                 const SizedBox(height: 25),
-                _buildAgendaCard(),
+                _buildAgendaCard(context),
                 const SizedBox(height: 25),
                 _buildSectionTitle(
                   'Layanan Warga',
@@ -636,7 +637,7 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildAgendaCard() {
+  Widget _buildAgendaCard(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -645,42 +646,71 @@ class HomePage extends StatelessWidget {
           'Kegiatan dan jadwal lingkungan',
         ),
         const SizedBox(height: 13),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: _border),
-          ),
-          child: Column(
-            children: [
-              const Icon(
-                Icons.event_available_outlined,
-                color: _green,
-                size: 31,
+        GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AgendaListPage(user: user),
               ),
-              const SizedBox(height: 9),
-              Text(
-                'Belum ada agenda',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: _text,
+            );
+          },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: _border),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.event_available_outlined,
+                  color: _green,
+                  size: 31,
                 ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                'Jadwal kegiatan dan informasi kehadiran '
-                'akan ditampilkan di sini.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 10,
-                  height: 1.5,
-                  color: _muted,
+                const SizedBox(height: 9),
+                Text(
+                  'Jadwal Kegiatan RT/RW',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: _text,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 5),
+                Text(
+                  'Lihat kegiatan yang akan datang, sedang '
+                  'berlangsung, dan telah selesai.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    height: 1.5,
+                    color: _muted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Lihat Agenda',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: _green,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 14,
+                      color: _green,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ],
