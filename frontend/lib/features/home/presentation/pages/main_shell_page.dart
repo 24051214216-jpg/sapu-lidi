@@ -144,120 +144,23 @@ class _MainShellPageState extends State<MainShellPage> {
   // ============================================================
 
   Future<void> _editName() async {
-    final controller = TextEditingController(
-      text: _user['nama']?.toString() ?? '',
-    );
-    var saving = false;
-    String? errorMessage;
     String? savedNama;
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(
-                'Ubah Nama',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Nama yang tampil di profil dan aktivitasmu. '
-                    'Nomor HP, blok/nomor rumah, dan status akun tidak '
-                    'dapat diubah di sini.',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      color: _muted,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: 'Nama lengkap',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  if (errorMessage != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      errorMessage!,
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: Colors.red.shade700,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed:
-                      saving ? null : () => Navigator.pop(dialogContext, false),
-                  child: const Text('Batal'),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: _green),
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final nama = controller.text.trim();
+      builder: (_) => EditNameDialog(
+        initialName: _user['nama']?.toString() ?? '',
+        errorMessageBuilder: _profileErrorMessage,
+        onSave: (nama) async {
+          final updated = await AuthProfileRemoteDataSource(
+            DioClient.create(storage: _storage),
+          ).updateName(nama);
 
-                          if (nama.length < 3) {
-                            setDialogState(
-                              () => errorMessage = 'Nama minimal 3 karakter.',
-                            );
-                            return;
-                          }
-
-                          setDialogState(() {
-                            saving = true;
-                            errorMessage = null;
-                          });
-
-                          try {
-                            final updated = await AuthProfileRemoteDataSource(
-                              DioClient.create(storage: _storage),
-                            ).updateName(nama);
-
-                            await _storage.saveUser(updated);
-                            savedNama = nama;
-
-                            if (!mounted) return;
-                            if (!dialogContext.mounted) return;
-
-                            Navigator.pop(dialogContext, true);
-                          } catch (error) {
-                            if (!mounted) return;
-
-                            setDialogState(() {
-                              saving = false;
-                              errorMessage = _profileErrorMessage(error);
-                            });
-                          }
-                        },
-                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+          await _storage.saveUser(updated);
+          savedNama = nama;
+        },
+      ),
     );
-
-    controller.dispose();
 
     if (saved == true && mounted && savedNama != null) {
       setState(() {
@@ -927,6 +830,144 @@ class _MainShellPageState extends State<MainShellPage> {
         ),
       ),
       bottomNavigationBar: _buildBottomNavigation(),
+    );
+  }
+}
+
+typedef EditNameSaver = Future<void> Function(String nama);
+typedef EditNameErrorBuilder = String Function(Object error);
+
+/// Dialog ubah nama profil.
+///
+/// Controller dimiliki oleh State dialog dan hanya di-dispose pada
+/// [State.dispose], yaitu setelah route dialog benar-benar unmount. Pola ini
+/// menghindari controller yang masih dipakai `TextField` saat animasi tutup
+/// dialog masih berjalan.
+class EditNameDialog extends StatefulWidget {
+  const EditNameDialog({
+    super.key,
+    required this.initialName,
+    required this.onSave,
+    this.errorMessageBuilder,
+  });
+
+  final String initialName;
+  final EditNameSaver onSave;
+  final EditNameErrorBuilder? errorMessageBuilder;
+
+  @override
+  State<EditNameDialog> createState() => _EditNameDialogState();
+}
+
+class _EditNameDialogState extends State<EditNameDialog> {
+  static const Color _green = Color(0xFF107C41);
+  static const Color _muted = Color(0xFF718078);
+
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+
+  bool _saving = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+
+    final nama = _controller.text.trim();
+
+    if (nama.length < 3) {
+      setState(() => _errorMessage = 'Nama minimal 3 karakter.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.onSave(nama);
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _saving = false;
+        _errorMessage = widget.errorMessageBuilder?.call(error) ??
+            'Nama belum dapat diperbarui. Periksa koneksi lalu coba lagi.';
+      });
+      return;
+    }
+
+    if (!mounted) return;
+
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'Ubah Nama',
+        style: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Nama yang tampil di profil dan aktivitasmu. '
+            'Nomor HP, blok/nomor rumah, dan status akun tidak '
+            'dapat diubah di sini.',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: _muted,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Nama lengkap',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+              ),
+            ),
+          ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _errorMessage!,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                color: Colors.red.shade700,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: _green),
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
+        ),
+      ],
     );
   }
 }
