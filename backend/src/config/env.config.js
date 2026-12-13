@@ -33,8 +33,19 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('DB_PORT tidak valid.');
 }
 
+const nodeEnv = process.env.NODE_ENV?.trim() || 'development';
+const configuredCashBankName = process.env.KAS_RT_BANK_NAME?.trim() || '';
+const configuredCashAccountNumber =
+  process.env.KAS_RT_ACCOUNT_NUMBER?.trim() || '';
+const configuredCashAccountName = process.env.KAS_RT_ACCOUNT_NAME?.trim() || '';
+const usesDemoCashAccount =
+  nodeEnv !== 'production' &&
+  (!configuredCashBankName ||
+    !configuredCashAccountNumber ||
+    !configuredCashAccountName);
+
 export const env = Object.freeze({
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   port: Number(process.env.PORT) || 3000,
   host: process.env.HOST || '0.0.0.0',
   database: {
@@ -68,6 +79,20 @@ export const env = Object.freeze({
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
+  cashAccount: {
+    // Informasi rekening resmi Kas RT yang ditampilkan di halaman Keuangan.
+    // Di luar production, nilai kosong memakai akun demo yang jelas berlabel
+    // demo. Di production, ketiga variabel wajib diisi agar tidak tampil.
+    bankName:
+      configuredCashBankName ||
+      (usesDemoCashAccount ? 'Bank Demo Nusantara' : ''),
+    accountNumber:
+      configuredCashAccountNumber || (usesDemoCashAccount ? '8000-0001' : ''),
+    accountName:
+      configuredCashAccountName ||
+      (usesDemoCashAccount ? 'Kas RT 05 / RW 08 (Demo)' : ''),
+    isDemo: usesDemoCashAccount,
+  },
   attendance: {
     // Direktori privat foto selfie. Kosong berarti memakai default
     // <backend>/storage/attendance.

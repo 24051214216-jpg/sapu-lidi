@@ -1548,6 +1548,8 @@ class _FinancePageState extends State<FinancePage> {
     final summary = _summary;
     final aktif = summary?.tagihanAktif;
     final tagihan = summary?.tagihan ?? const <InvoiceSummary>[];
+    final rekeningKas =
+        summary?.rekeningKas ?? const CashAccountInfo.unavailable();
 
     return Container(
       padding: const EdgeInsets.all(15),
@@ -1729,9 +1731,13 @@ class _FinancePageState extends State<FinancePage> {
                       ),
                     ),
                     _statusChip(
-                      label: 'Belum tersedia',
-                      color: const Color(0xFFE1E9F2),
-                      textColor: _muted,
+                      label: rekeningKas.available
+                          ? (rekeningKas.isDemo ? 'Demo' : 'Tersedia')
+                          : 'Belum tersedia',
+                      color: rekeningKas.available
+                          ? _softGreen
+                          : const Color(0xFFE1E9F2),
+                      textColor: rekeningKas.available ? _green : _muted,
                     ),
                   ],
                 ),
@@ -1743,39 +1749,84 @@ class _FinancePageState extends State<FinancePage> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        color: _muted,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  child: rekeningKas.available
+                      ? Row(
                           children: [
-                            Text(
-                              'Informasi rekening',
-                              style: GoogleFonts.inter(
-                                fontSize: 9,
-                                color: _muted,
+                            const Icon(
+                              Icons.account_balance_rounded,
+                              color: _green,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${rekeningKas.bankName} • ${rekeningKas.accountNumber}',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: _text,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    rekeningKas.accountName!,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10,
+                                      color: _muted,
+                                    ),
+                                  ),
+                                  if (rekeningKas.isDemo) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Akun simulasi demo — jangan transfer nyata.',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFFB42318),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Belum tersedia',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: _text,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            const Icon(
+                              Icons.lock_outline_rounded,
+                              color: _muted,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Informasi rekening',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 9,
+                                      color: _muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Belum tersedia',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: _text,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),

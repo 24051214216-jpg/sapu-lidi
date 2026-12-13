@@ -5,12 +5,14 @@ class FinanceSummary {
     required this.tagihanAktif,
     required this.tagihan,
     required this.pembayaran,
+    this.rekeningKas = const CashAccountInfo.unavailable(),
   });
 
   final CashSummary kas;
   final InvoiceSummary? tagihanAktif;
   final List<InvoiceSummary> tagihan;
   final List<PaymentSummary> pembayaran;
+  final CashAccountInfo rekeningKas;
 
   factory FinanceSummary.fromJson(Map<String, dynamic> json) {
     final kasJson = json['kas'];
@@ -49,8 +51,53 @@ class FinanceSummary {
               )
               .toList(growable: false)
           : const <PaymentSummary>[],
+      rekeningKas: json['rekeningKas'] is Map
+          ? CashAccountInfo.fromJson(
+              Map<String, dynamic>.from(json['rekeningKas'] as Map),
+            )
+          : const CashAccountInfo.unavailable(),
     );
   }
+}
+
+/// Informasi rekening resmi Kas RT dari konfigurasi backend.
+class CashAccountInfo {
+  const CashAccountInfo({
+    required this.bankName,
+    required this.accountNumber,
+    required this.accountName,
+    this.isDemo = false,
+  });
+
+  const CashAccountInfo.unavailable()
+      : bankName = null,
+        accountNumber = null,
+        accountName = null,
+        isDemo = false;
+
+  final String? bankName;
+  final String? accountNumber;
+  final String? accountName;
+  final bool isDemo;
+
+  bool get available =>
+      (bankName?.trim().isNotEmpty ?? false) &&
+      (accountNumber?.trim().isNotEmpty ?? false) &&
+      (accountName?.trim().isNotEmpty ?? false);
+
+  factory CashAccountInfo.fromJson(Map<String, dynamic> json) {
+    return CashAccountInfo(
+      bankName: _stringOrNull(json['bankName']),
+      accountNumber: _stringOrNull(json['accountNumber']),
+      accountName: _stringOrNull(json['accountName']),
+      isDemo: json['isDemo'] == true,
+    );
+  }
+}
+
+String? _stringOrNull(Object? value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
 }
 
 class CashSummary {

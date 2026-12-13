@@ -31,6 +31,13 @@ class _FakeFinanceDataSource extends FinanceRemoteDataSource {
 
   InvoiceSummary invoice = _invoice;
 
+  CashAccountInfo cashAccount = const CashAccountInfo(
+    bankName: 'Bank Demo Nusantara',
+    accountNumber: '8000-0001',
+    accountName: 'Kas RT 05 / RW 08 (Demo)',
+    isDemo: true,
+  );
+
   @override
   Future<FinanceSummary> getSummary() async {
     return FinanceSummary(
@@ -42,6 +49,7 @@ class _FakeFinanceDataSource extends FinanceRemoteDataSource {
       tagihanAktif: invoice,
       tagihan: [invoice],
       pembayaran: const [],
+      rekeningKas: cashAccount,
     );
   }
 
@@ -355,6 +363,66 @@ void main() {
     expect(find.text('Pembayaran melalui QRIS'), findsNothing);
     expect(find.text('Bayar Tagihan Ini'), findsNothing);
     expect(dataSource.submittedInvoiceId, isNull);
+  });
+
+  test('CashAccountInfo hanya tersedia bila bank, nomor, dan nama lengkap', () {
+    final complete = CashAccountInfo.fromJson(const {
+      'bankName': 'Bank Demo Nusantara',
+      'accountNumber': '8000-0001',
+      'accountName': 'Kas RT 05 / RW 08 (Demo)',
+      'isDemo': true,
+    });
+    final incomplete = CashAccountInfo.fromJson(const {
+      'bankName': 'Bank Demo Nusantara',
+      'accountNumber': '',
+      'accountName': 'Kas RT 05 / RW 08 (Demo)',
+      'isDemo': true,
+    });
+
+    expect(complete.available, isTrue);
+    expect(complete.isDemo, isTrue);
+    expect(incomplete.available, isFalse);
+  });
+
+  testWidgets('Ketua RT melihat informasi rekening kas demo', (tester) async {
+    final dataSource = _FakeFinanceDataSource();
+
+    await _pumpPage(
+      tester,
+      dataSource: dataSource,
+      user: const {'id': 'ketua-1', 'role': 'KETUA_RT', 'nama': 'Ketua'},
+    );
+
+    expect(find.text('Rekening Resmi Kas RT'), findsOneWidget);
+    expect(find.text('Demo'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Bank Demo Nusantara • 8000-0001'));
+
+    expect(find.text('Bank Demo Nusantara • 8000-0001'), findsOneWidget);
+    expect(find.text('Kas RT 05 / RW 08 (Demo)'), findsOneWidget);
+    expect(
+      find.text('Akun simulasi demo — jangan transfer nyata.'),
+      findsOneWidget,
+    );
+    expect(find.text('Belum tersedia'), findsNothing);
+  });
+
+  testWidgets('rekening menampilkan fallback bila konfigurasi kosong', (
+    tester,
+  ) async {
+    final dataSource = _FakeFinanceDataSource()
+      ..cashAccount = const CashAccountInfo.unavailable();
+
+    await _pumpPage(
+      tester,
+      dataSource: dataSource,
+      user: const {'id': 'user-1', 'role': 'WARGA', 'nama': 'Budi'},
+    );
+
+    await tester.ensureVisible(find.text('Informasi rekening'));
+
+    expect(find.text('Belum tersedia'), findsWidgets);
+    expect(find.textContaining('Bank Demo'), findsNothing);
   });
 
   testWidgets('tombol kontak menampilkan pengurus dari server', (tester) async {

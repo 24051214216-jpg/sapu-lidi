@@ -1,3 +1,4 @@
+import { env } from '../config/env.config.js';
 import { AppError } from '../utils/app_error.js';
 import * as financeRepository from '../repositories/finance.repository.js';
 
@@ -70,12 +71,34 @@ function formatPayment(row) {
   };
 }
 
+/** Menormalisasi konfigurasi rekening Kas RT untuk respons API. */
+export function formatCashAccount(config = env.cashAccount) {
+  const bankName = String(config?.bankName ?? '').trim();
+  const accountNumber = String(config?.accountNumber ?? '').trim();
+  const accountName = String(config?.accountName ?? '').trim();
+  const available = Boolean(bankName && accountNumber && accountName);
+
+  return {
+    bankName: available ? bankName : null,
+    accountNumber: available ? accountNumber : null,
+    accountName: available ? accountName : null,
+    isDemo:
+      available &&
+      (config?.isDemo === true || accountName.includes('(Demo)')),
+    available,
+  };
+}
+
 /**
  * Ringkasan keuangan untuk satu warga.
  *
  * repository dapat diganti saat pengujian unit tanpa database.
  */
-export async function getFinanceSummary(userId, repository = financeRepository) {
+export async function getFinanceSummary(
+  userId,
+  repository = financeRepository,
+  accountConfig = env.cashAccount,
+) {
   if (!userId) {
     throw new AppError('Pengguna tidak valid.', 401);
   }
@@ -102,5 +125,6 @@ export async function getFinanceSummary(userId, repository = financeRepository) 
     tagihanAktif,
     tagihan,
     pembayaran,
+    rekeningKas: formatCashAccount(accountConfig),
   };
 }

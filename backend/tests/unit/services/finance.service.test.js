@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  formatCashAccount,
   formatPeriode,
   getFinanceSummary,
 } from '../../../src/services/finance.service.js';
@@ -109,6 +110,60 @@ test('getFinanceSummary memformat riwayat pembayaran', async () => {
   assert.equal(summary.pembayaran[0].periode, 'November 2026');
   assert.equal(summary.pembayaran[0].statusLabel, 'Diterima');
   assert.equal(summary.pembayaran[0].jumlah, 150000);
+});
+
+test('formatCashAccount memetakan akun demo yang lengkap', () => {
+  assert.deepEqual(
+    formatCashAccount({
+      bankName: ' Bank Demo Nusantara ',
+      accountNumber: ' 8000-0001 ',
+      accountName: ' Kas RT 05 / RW 08 (Demo) ',
+      isDemo: true,
+    }),
+    {
+      bankName: 'Bank Demo Nusantara',
+      accountNumber: '8000-0001',
+      accountName: 'Kas RT 05 / RW 08 (Demo)',
+      isDemo: true,
+      available: true,
+    },
+  );
+});
+
+test('formatCashAccount tidak tersedia bila konfigurasi tidak lengkap', () => {
+  assert.deepEqual(
+    formatCashAccount({
+      bankName: 'Bank Demo Nusantara',
+      accountNumber: '',
+      accountName: 'Kas RT',
+      isDemo: true,
+    }),
+    {
+      bankName: null,
+      accountNumber: null,
+      accountName: null,
+      isDemo: false,
+      available: false,
+    },
+  );
+});
+
+test('getFinanceSummary menyertakan rekeningKas dari konfigurasi', async () => {
+  const summary = await getFinanceSummary(
+    'user-1',
+    createRepository(),
+    {
+      bankName: 'Bank Demo Nusantara',
+      accountNumber: '8000-0001',
+      accountName: 'Kas RT 05 / RW 08 (Demo)',
+      isDemo: true,
+    },
+  );
+
+  assert.equal(summary.rekeningKas.available, true);
+  assert.equal(summary.rekeningKas.bankName, 'Bank Demo Nusantara');
+  assert.equal(summary.rekeningKas.accountNumber, '8000-0001');
+  assert.equal(summary.rekeningKas.isDemo, true);
 });
 
 test('getFinanceSummary menolak permintaan tanpa userId', async () => {
