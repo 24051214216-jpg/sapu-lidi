@@ -40,17 +40,23 @@ class _RewardsPageState extends State<RewardsPage> {
     {
       'key': 'RELAWAN_AKTIF',
       'label': 'Relawan Aktif',
-      'description': '5 kegiatan layak terverifikasi',
+      'description': '5 kegiatan layak terverifikasi • 10 poin',
+      'requiredCount': '5',
+      'points': '10',
     },
     {
       'key': 'SAHABAT_LINGKUNGAN',
       'label': 'Sahabat Lingkungan',
-      'description': '10 kegiatan layak terverifikasi',
+      'description': '10 kegiatan layak terverifikasi • 20 poin',
+      'requiredCount': '10',
+      'points': '20',
     },
     {
       'key': 'PAHLAWAN_GOTONG_ROYONG',
       'label': 'Pahlawan Gotong Royong',
-      'description': '20 kegiatan layak terverifikasi',
+      'description': '20 kegiatan layak terverifikasi • 40 poin',
+      'requiredCount': '20',
+      'points': '40',
     },
     {
       'key': 'WARGA_KONSISTEN',
@@ -455,7 +461,7 @@ class _RewardsPageState extends State<RewardsPage> {
           const SizedBox(height: 10),
           if (summary.badges.isEmpty)
             Text(
-              'Belum ada badge. Badge pertama Relawan Aktif diperoleh pada 5 kegiatan layak terverifikasi.',
+              'Belum ada badge. Badge pertama Relawan Aktif diperoleh pada 5 kegiatan layak terverifikasi (setara 10 poin).',
               style: _bodyStyle,
             )
           else
@@ -506,6 +512,29 @@ class _RewardsPageState extends State<RewardsPage> {
                             color: _muted,
                           ),
                         ),
+                        if (badge['requiredCount'] != null) ...[
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: (summary.verifiedCount /
+                                      int.parse(badge['requiredCount']!))
+                                  .clamp(0, 1)
+                                  .toDouble(),
+                              minHeight: 6,
+                              backgroundColor: _line,
+                              color: _green,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${summary.verifiedCount.clamp(0, int.parse(badge['requiredCount']!))} dari ${badge['requiredCount']} kegiatan • ${badge['points']} poin',
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              color: _muted,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

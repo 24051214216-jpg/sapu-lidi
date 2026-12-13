@@ -200,6 +200,21 @@ void main() {
 
     expect(find.text('10 poin'), findsWidgets);
     expect(find.text('Relawan Aktif'), findsWidgets);
+    expect(
+      find.text('5 kegiatan layak terverifikasi • 10 poin'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('10 kegiatan layak terverifikasi • 20 poin'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('20 kegiatan layak terverifikasi • 40 poin'),
+      findsOneWidget,
+    );
+    expect(find.text('5 dari 5 kegiatan • 10 poin'), findsOneWidget);
+    expect(find.text('5 dari 10 kegiatan • 20 poin'), findsOneWidget);
+    expect(find.text('5 dari 20 kegiatan • 40 poin'), findsOneWidget);
     expect(find.text('Riwayat Kontribusi Saya'), findsOneWidget);
     expect(find.text('+2 poin'), findsOneWidget);
     expect(find.text('Ringkasan Komunitas'), findsOneWidget);
