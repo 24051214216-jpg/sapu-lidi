@@ -215,6 +215,12 @@ void main() {
     expect(find.text('5 dari 5 kegiatan • 10 poin'), findsOneWidget);
     expect(find.text('5 dari 10 kegiatan • 20 poin'), findsOneWidget);
     expect(find.text('5 dari 20 kegiatan • 40 poin'), findsOneWidget);
+    expect(find.text('Reward yang Direncanakan (Fase 2)'), findsOneWidget);
+    expect(find.text('Jajanan sehat'), findsOneWidget);
+    expect(find.text('Makanan bergizi'), findsOneWidget);
+    expect(find.text('Buah'), findsOneWidget);
+    expect(find.text('Paket makanan sehat'), findsOneWidget);
+    expect(find.textContaining('belum ditetapkan'), findsOneWidget);
     expect(find.text('Riwayat Kontribusi Saya'), findsOneWidget);
     expect(find.text('+2 poin'), findsOneWidget);
     expect(find.text('Ringkasan Komunitas'), findsOneWidget);

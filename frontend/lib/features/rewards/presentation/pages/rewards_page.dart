@@ -320,6 +320,8 @@ class _RewardsPageState extends State<RewardsPage> {
               _summaryCard(_myRewards!.summary),
               const SizedBox(height: 15),
               _badgesCard(_myRewards!.summary),
+              const SizedBox(height: 15),
+              _plannedRewardsCard(),
               if (_isVerifier) ...[
                 const SizedBox(height: 15),
                 _pendingCard(),
@@ -541,6 +543,64 @@ class _RewardsPageState extends State<RewardsPage> {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _plannedRewardsCard() {
+    const plannedRewards = [
+      'Jajanan sehat',
+      'Makanan bergizi',
+      'Buah',
+      'Paket makanan sehat',
+    ];
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHeader(
+            'Reward yang Direncanakan (Fase 2)',
+            Icons.card_giftcard_rounded,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Jenis apresiasi yang direncanakan pada tahap berikutnya:',
+            style: _bodyStyle,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: plannedRewards.map((label) {
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: _softGreen,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: _green,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Ambang poin per item, batas klaim, stok, dan mekanisme '
+            'pengambilan belum ditetapkan. Penukaran nantinya tidak '
+            'mengurangi total poin permanen.',
+            style: _bodyStyle,
+          ),
         ],
       ),
     );
