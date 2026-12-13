@@ -10,13 +10,15 @@
  * 4. ringkasan keuangan,
  * 5. daftar buku tamu,
  * 6. katalog dan riwayat e-surat.
- * 7. katalog inventaris dan riwayat peminjaman.
- * 8. daftar laporan SOS.
- * 9. daftar kegiatan agenda.
- * 10. daftar absensi.
- * 11. daftar berita.
- * 12. daftar notifikasi.
- * 13. daftar aspirasi.
+ * 7. katalog inventaris.
+ * 8. riwayat peminjaman.
+ * 9. daftar laporan SOS.
+ * 10. daftar kegiatan agenda.
+ * 11. daftar absensi.
+ * 12. daftar berita.
+ * 13. daftar notifikasi.
+ * 14. daftar aspirasi.
+ * 15. tidak ada data uji E2E yang tertinggal di berita/aspirasi.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -54,6 +56,16 @@ async function requestJson(path, options = {}) {
 
 function fail(message) {
   throw new Error(message);
+}
+
+/**
+ * Menemukan judul yang masih membawa penanda data uji E2E.
+ * Dipakai untuk memastikan data pengujian tidak tertinggal di demo.
+ */
+function findTestTitles(items, field) {
+  return (Array.isArray(items) ? items : [])
+    .map((item) => String(item?.[field] ?? ''))
+    .filter((title) => /uji\s*e2e/i.test(title));
 }
 
 async function run() {
@@ -229,7 +241,7 @@ async function run() {
       : attendances.body?.message,
   );
 
-  const news = await requestJson('/api/v1/news?limit=3', {
+  const news = await requestJson('/api/v1/news?limit=100', {
     headers: authHeaders,
   });
   const newsList = news.body?.data?.news;
@@ -259,7 +271,7 @@ async function run() {
       : notifications.body?.message,
   );
 
-  const aspirations = await requestJson('/api/v1/aspirations?limit=3', {
+  const aspirations = await requestJson('/api/v1/aspirations?limit=100', {
     headers: authHeaders,
   });
   const aspirationList = aspirations.body?.data?.aspirations;
@@ -272,6 +284,77 @@ async function run() {
     Array.isArray(aspirationList)
       ? `${aspirationList.length} aspirasi`
       : aspirations.body?.message,
+  );
+
+  // Aspirasi mendukung offset, jadi ambil semua halaman berdasarkan total
+  // server. Berita tidak memiliki offset; pencarian kata kunci dipakai
+  // sebagai pemeriksaan tambahan selain daftar limit=100 di atas.
+  const allAspirations = Array.isArray(aspirationList)
+    ? [...aspirationList]
+    : [];
+  let aspirationTotal = Number(
+    aspirations.body?.data?.total ?? allAspirations.length,
+  );
+  let aspirationPagingOk =
+    aspirations.response.ok &&
+    aspirations.body?.success === true &&
+    Array.isArray(aspirationList);
+
+  while (
+    aspirationPagingOk &&
+    Number.isFinite(aspirationTotal) &&
+    allAspirations.length < aspirationTotal
+  ) {
+    const page = await requestJson(
+      `/api/v1/aspirations?limit=100&offset=${allAspirations.length}`,
+      { headers: authHeaders },
+    );
+    const pageList = page.body?.data?.aspirations;
+
+    if (
+      !page.response.ok ||
+      page.body?.success !== true ||
+      !Array.isArray(pageList) ||
+      pageList.length === 0
+    ) {
+      aspirationPagingOk = false;
+      break;
+    }
+
+    const pageTotal = Number(page.body?.data?.total);
+
+    if (Number.isFinite(pageTotal)) {
+      aspirationTotal = pageTotal;
+    }
+
+    allAspirations.push(...pageList);
+  }
+
+  const newsSearch = await requestJson(
+    `/api/v1/news?limit=100&q=${encodeURIComponent('Uji E2E')}`,
+    { headers: authHeaders },
+  );
+  const newsSearchList = newsSearch.body?.data?.news;
+  const newsSearchOk =
+    newsSearch.response.ok &&
+    newsSearch.body?.success === true &&
+    Array.isArray(newsSearchList);
+
+  const leftoverTestTitles = [
+    ...findTestTitles(newsList, 'judul'),
+    ...findTestTitles(newsSearchList, 'judul'),
+    ...findTestTitles(allAspirations, 'judul'),
+  ];
+  const testDataCoverageOk = aspirationPagingOk && newsSearchOk;
+
+  record(
+    'Bebas data uji E2E',
+    testDataCoverageOk && leftoverTestTitles.length === 0,
+    !testDataCoverageOk
+      ? 'pemeriksaan data uji tidak lengkap; periksa respons berita/aspirasi'
+      : leftoverTestTitles.length === 0
+        ? `tidak ada judul berisi "Uji E2E" pada ${allAspirations.length} aspirasi dan pencarian berita`
+        : `${leftoverTestTitles.length} data uji tertinggal: ${leftoverTestTitles.join('; ')}`,
   );
 }
 

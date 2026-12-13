@@ -252,7 +252,7 @@ VALUES
     '71111111-1111-4111-8111-111111111101',
     '11111111-1111-4111-8111-111111111111',
     'Iuran November menunggu verifikasi',
-    'Bukti transfer iuran November sudah diterima dan sedang diverifikasi bendahara.',
+    'Bukti transfer iuran November sudah diterima dan sedang diverifikasi pengurus keuangan.',
     FALSE,
     NOW() - INTERVAL '3 days'
   ),
@@ -384,7 +384,7 @@ VALUES
     'Keperluan pendaftaran sekolah anak.',
     'SELESAI',
     'demo-qr-domisili-0001',
-    'demo/surat-domisili.pdf',
+    NULL,
     NOW() - INTERVAL '25 days', NOW() - INTERVAL '24 days'
   ),
   (

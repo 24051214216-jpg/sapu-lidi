@@ -89,6 +89,34 @@ Akun demo dari seed:
 
 Akun demo hanya untuk pengembangan. Jangan dipakai di produksi.
 
+### Aset dan data demo
+
+`backend/storage/` di-ignore Git, sehingga berkas bukti transfer demo harus
+disalin dari repository setelah database di-seed:
+
+```powershell
+cd backend
+npm run setup:demo-assets          # salin aset ke backend/storage/payments/
+npm run setup:demo-assets -- --check
+```
+
+Sebelum presentasi, geser jendela event absensi demo agar kegiatan tampak
+sedang berlangsung. Skrip hanya mengubah `mulaiAt`/`selesaiAt` satu event dan
+tidak menyentuh riwayat absensi:
+
+```powershell
+npm run demo:shift-event                                  # dry-run
+npm run demo:shift-event -- --apply                       # konfirmasi interaktif
+npm run demo:shift-event -- --start "2026-12-13T19:00:00+07:00" --duration-hours 3 --apply
+```
+
+Untuk memeriksa/menghapus sisa data uji berpenanda `(Uji E2E)`:
+
+```powershell
+npm run demo:cleanup-test-data          # dry-run
+npm run demo:cleanup-test-data -- --apply
+```
+
 ## Menjalankan frontend
 
 ```powershell
@@ -197,9 +225,9 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 
 ## Batasan yang diketahui
 
-- Modul bisnis selain autentikasi, keuangan read-only, buku tamu, e-surat,
-  inventaris, SOS, agenda read-only, absensi, berita, notifikasi, dan aspirasi belum punya API.
-  Agenda belum dapat dibuat/diubah lewat API pada tahap ini.
+- Modul admin belum memiliki UI/API. Agenda masih read-only (belum ada
+  endpoint kelola kegiatan); perubahan jadwal event demo dilakukan lewat
+  skrip operasional, bukan dari aplikasi.
 - Deteksi mock GPS di Flutter Web tidak dapat diandalkan; flag `isMocked`
   hanya dicatat dari perangkat dan tidak otomatis menolak absensi. Foto
   absensi disimpan pada private storage server (bukan di database) dan
@@ -207,8 +235,9 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 - SOS belum memiliki push notification, WhatsApp, atau SMS. Laporan yang
   tersimpan hanya tercatat di server dan dapat dipantau pada dashboard
   petugas; bukan layanan tanggap darurat real-time.
-- E-Surat belum menerbitkan nomor surat resmi, PDF, QR Code, atau tanda tangan
-  digital; perubahan status dilakukan Ketua RT.
+- E-Surat sudah menerbitkan PDF resmi dan QR Code setelah surat disetujui,
+  tetapi belum memakai nomor surat resmi atau tanda tangan digital.
+  Verifikasi token QR memerlukan login; belum ada endpoint verifikasi publik.
 - Belum ada refresh token, endpoint logout server, atau mekanisme pencabutan token.
 - Beberapa halaman masih menampilkan data simulasi lokal dan diberi label jelas.
 - `docs/` dan `api/` sebagian masih berupa placeholder untuk modul yang belum dibuat.

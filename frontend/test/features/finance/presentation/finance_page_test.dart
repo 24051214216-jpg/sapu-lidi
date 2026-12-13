@@ -207,6 +207,20 @@ void main() {
     expect(dataSource.verifyCalls, ['payment-1:DITERIMA']);
   });
 
+  testWidgets('pengurus tidak melihat tombol unggah bukti transfer', (
+    tester,
+  ) async {
+    final dataSource = _FakeFinanceDataSource();
+
+    await _pumpPage(
+      tester,
+      dataSource: dataSource,
+      user: const {'id': 'ketua-1', 'role': 'KETUA_RT', 'nama': 'Ketua'},
+    );
+
+    expect(find.text('Upload Bukti Transfer Manual'), findsNothing);
+  });
+
   testWidgets('tombol kontak menampilkan pengurus dari server', (tester) async {
     final dataSource = _FakeFinanceDataSource();
 
@@ -216,8 +230,8 @@ void main() {
       user: const {'id': 'user-1', 'role': 'WARGA', 'nama': 'Budi'},
     );
 
-    await tester.ensureVisible(find.text('Chat Bendahara'));
-    await tester.tap(find.text('Chat Bendahara'));
+    await tester.ensureVisible(find.text('Chat Pengurus Keuangan'));
+    await tester.tap(find.text('Chat Pengurus Keuangan'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 

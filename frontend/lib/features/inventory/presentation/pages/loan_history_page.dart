@@ -456,7 +456,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            '${loan.jumlahPinjam} unit â€¢ '
+            '${loan.jumlahPinjam} unit • '
             '${_formatDate(loan.tanggalMulai)} - '
             '${_formatDate(loan.tanggalSelesai)} '
             '(${loan.durasi} hari)',
@@ -488,7 +488,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    '${loan.namaPemohon} â€¢ ${loan.alamatPemohon}',
+                    '${loan.namaPemohon} • ${loan.alamatPemohon}',
                     style: GoogleFonts.inter(
                       color: _textDark,
                       fontSize: 10,

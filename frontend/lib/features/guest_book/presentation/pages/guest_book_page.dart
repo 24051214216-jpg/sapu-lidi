@@ -150,7 +150,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
   }
 
   String _formatDateRange() {
-    return '${_formatDate(_tanggalMulai)} â€“ ${_formatDate(_tanggalSelesai)}';
+    return '${_formatDate(_tanggalMulai)} – ${_formatDate(_tanggalSelesai)}';
   }
 
   Future<void> _loadGuests() async {
@@ -415,9 +415,9 @@ class _GuestBookPageState extends State<GuestBookPage> {
           ],
         ),
         content: Text(
-          'â€¢ Tamu yang berkunjung lebih dari 1x24 jam wajib dilaporkan oleh tuan rumah kepada Pengurus RT.\n\n'
-          'â€¢ Kendaraan tamu yang diparkir di tepi jalan umum perumahan harus mencantumkan nomor plat aktif.\n\n'
-          'â€¢ Data identitas tamu disimpan di database SapuLidi dan hanya dapat diakses warga pemilik laporan serta petugas berwenang.',
+          '• Tamu yang berkunjung lebih dari 1x24 jam wajib dilaporkan oleh tuan rumah kepada Pengurus RT.\n\n'
+          '• Kendaraan tamu yang diparkir di tepi jalan umum perumahan harus mencantumkan nomor plat aktif.\n\n'
+          '• Data identitas tamu disimpan di database SapuLidi dan hanya dapat diakses warga pemilik laporan serta petugas berwenang.',
           style: GoogleFonts.inter(
             fontSize: 12,
             height: 1.7,
@@ -792,7 +792,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
               ),
               const SizedBox(width: 9),
               Text(
-                'â€¢ Pos Siaga',
+                '• Pos Siaga',
                 style: GoogleFonts.inter(
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
@@ -996,7 +996,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$_namaWarga â€¢ $_alamatWarga',
+                  '$_namaWarga • $_alamatWarga',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
@@ -1807,7 +1807,7 @@ class _GuestBookPageState extends State<GuestBookPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${guest.hubungan} â€¢ '
+                      '${guest.hubungan} • '
                       '${guest.namaPelapor ?? 'Warga'}',
                       style: GoogleFonts.inter(
                         fontSize: 9,

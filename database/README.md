@@ -12,6 +12,7 @@ bukan desain yang pernah direncanakan.
 |---|---|
 | `snapshots/schema.sql` | Skema aktual: 16 tabel PascalCase. Dibuat dengan `pg_dump --schema-only` dari database pengembangan. |
 | `snapshots/seed-demo-data.sql` | Data demo fiktif: akun demo, kas RT, tagihan, agenda, berita, inventaris, surat, tamu, absensi, notifikasi. |
+| `seed-assets/` | Aset demo yang ikut repository (mis. bukti transfer) dan disalin ke `backend/storage/` oleh `npm run setup:demo-assets`. |
 | `migrations/` | Perubahan incremental setelah baseline (mis. kolom email dan verifikasi email). |
 | `legacy/schema-legacy.sql` | **Arsip** desain lama 30 tabel snake_case. Berisi `DROP TABLE ... CASCADE`; **jangan dijalankan**. |
 | `docs/`, `erd/` | Masih kosong; lihat bagian "Pekerjaan dokumentasi". |
@@ -24,9 +25,9 @@ bukan desain yang pernah direncanakan.
 - Tipe ENUM yang ada: `public."Role"` dan `public."UserStatus"`.
 - `_prisma_migrations` masih ada sebagai sisa riwayat, tetapi Prisma **tidak dipakai**
   (`backend/prisma/schema.prisma` kosong). Jangan mengandalkan Prisma untuk migrasi.
-- 12 tabel bisnis (kas, tagihan, agenda, berita, surat, tamu, inventaris, absensi, SOS,
-  notifikasi) belum dipakai endpoint apa pun saat seed ini dibuat; hanya autentikasi yang
-  sudah terhubung penuh ke database.
+- Seluruh modul pada alur utama (keuangan, agenda, berita, surat, tamu, inventaris,
+  absensi, SOS, notifikasi, aspirasi) sudah memiliki endpoint backend. Modul admin
+  belum memiliki UI/API.
 
 ### Peta tabel
 
@@ -71,11 +72,21 @@ psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snap
 # 3. Isi data demo (opsional, hanya untuk pengembangan)
 psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/seed-demo-data.sql
 
-# 4. Verifikasi
+# 4. Salin aset demo ke storage privat backend
+cd backend
+npm run setup:demo-assets
+cd ..
+
+# 5. Verifikasi
 psql -h localhost -U postgres -d sapulidi_db -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';"
 ```
 
-Hasil yang benar untuk langkah 4: **16**.
+Hasil yang benar untuk langkah 5: **16**.
+
+Seed pembayaran demo menunjuk `demo/bukti-transfer-november.jpg`; berkas
+sumbernya ada di `database/seed-assets/payments/demo/` dan disalin ke
+`backend/storage/payments/demo/`. `backend/storage/` di-ignore Git, jadi
+langkah 4 perlu dijalankan ulang setelah clone.
 
 `schema.sql` tidak memakai `DROP`, jadi hanya berjalan pada database kosong. Bila database
 sudah ada dan ingin dibuat ulang, hapus dulu database tersebut secara sadar (perintah

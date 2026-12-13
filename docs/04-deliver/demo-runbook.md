@@ -49,6 +49,18 @@ flutter pub get
 karena berisi `CREATE TABLE`. Untuk database yang sudah berisi data, cukup
 jalankan `seed-demo-data.sql` (bersifat menambah, tidak menghapus).
 
+Setelah seed, salin aset demo ke storage privat (folder `backend/storage/`
+tidak di-commit):
+
+```powershell
+cd backend
+npm run setup:demo-assets
+```
+
+Perintah ini menyalin bukti transfer demo ke
+`backend/storage/payments/demo/bukti-transfer-november.jpg` sehingga
+pengurus dapat membuka bukti pada lembar verifikasi pembayaran.
+
 ## Menjalankan saat demo
 
 Terminal 1:
@@ -91,7 +103,10 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    - total pemasukan dan pengeluaran,
    - tagihan aktif beserta statusnya,
    - riwayat pembayaran.
-   Tarik layar ke bawah untuk memuat ulang data.
+   Tarik layar ke bawah untuk memuat ulang data. Jika login sebagai Ketua RT
+   atau Koordinator, tunjukkan antrean **Verifikasi Pembayaran**, buka bukti
+   transfer, lalu jelaskan bahwa tombol Terima mengubah tagihan menjadi LUNAS
+   dan menambah kas; tombol Tolak mengembalikan tagihan ke BELUM_BAYAR.
 5. **Buku Tamu** — buka menu Buku Tamu. Isi form (nama tamu, NIK 16 digit,
    hubungan, tanggal menginap), setujui pernyataan, lalu konfirmasi. Tunjukkan
    bahwa laporan langsung muncul di tab "Daftar & Riwayat" dan tombol
@@ -101,8 +116,9 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    tulis keperluan minimal 10 karakter, lalu kirim. Tunjukkan dialog berhasil
    dengan ID pengajuan dan status awal "Menunggu Verifikasi". Buka Riwayat
    Pengajuan untuk melihat data tersimpan dari PostgreSQL. Jelaskan bahwa
-   perubahan status dilakukan Ketua RT, sedangkan pengajuan baru hanya dapat
-   dibuat akun warga; PDF/QR resmi belum diterbitkan pada tahap ini.
+   perubahan status dilakukan Ketua RT. Setelah status `SELESAI`, aplikasi
+   menerbitkan PDF surat resmi beserta QR Code yang dapat diunduh pemilik
+   atau pengurus; verifikasi token QR masih memerlukan login.
 7. **Inventaris** - buka menu Inventaris. Tunjukkan katalog dari database
    (Tenda Lipat 3x3, Kursi Plastik, Speaker Portabel, Mesin Pemotong
    Rumput) beserta stok tersedia. Klik nama aset untuk melihat detail.
@@ -112,7 +128,9 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    bahwa status `DIAJUKAN` dapat diproses Ketua RT (setujui/menolak), dan
    setelah `DISETUJUI` boleh ditandai `DIKEMBALIKAN`; stok berubah
    sesuai status.
-8. **Agenda & Absensi** - buka menu Layanan lalu "Agenda Kegiatan"
+8. **Agenda & Absensi** — sebelum masuk ke halaman ini, pastikan jendela event
+   demo masih berlangsung (lihat "Persiapan 15 menit sebelum presentasi").
+   Buka menu Layanan lalu "Agenda Kegiatan"
    (atau kartu agenda di Beranda). Tunjukkan daftar kegiatan dari
    database beserta chip statusnya (Akan Datang/Berlangsung/Selesai,
    diturunkan dari jadwal). Ketuk kegiatan demonstrasi yang sedang
@@ -145,6 +163,29 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 12. **Logout** - tunjukkan bahwa sesi lokal dihapus dan pengguna kembali ke
     onboarding.
 
+## Persiapan 15 menit sebelum presentasi
+
+Jalankan dari folder `backend/`:
+
+```powershell
+# 1. Pastikan berkas bukti transfer demo tersedia
+npm run setup:demo-assets -- --check
+
+# 2. Geser jendela event absensi demo agar sedang berlangsung.
+#    Tanpa --apply hanya menampilkan rencana (dry-run).
+npm run demo:shift-event -- --apply
+# Atau atur waktu eksplisit:
+# npm run demo:shift-event -- --start "2026-12-13T19:00:00+07:00" --duration-hours 3 --apply
+
+# 3. Periksa kesiapan backend dan data demo
+npm run verify:demo
+```
+
+Skrip pergeseran hanya mengubah `mulaiAt`/`selesaiAt` satu event demo.
+ID event dan seluruh riwayat absensi tetap dipertahankan. Jika ada sisa data
+uji, periksa dengan `npm run demo:cleanup-test-data` (dry-run) sebelum
+menghapus.
+
 ## Jika ada masalah saat demo
 
 | Gejala | Penyebab umum | Tindakan |
@@ -152,6 +193,8 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 | Dashboard kosong / "Belum tersedia" | Backend mati atau token kedaluwarsa | Cek `/api/health`, login ulang |
 | Login gagal | Salah password atau akun belum aktif | Pakai akun demo; cek `status` dan `emailVerifiedAt` di database |
 | Data keuangan kosong | Seed belum dijalankan | Jalankan `seed-demo-data.sql` |
+| Bukti transfer gagal dimuat | Aset demo belum disalin ke storage | Jalankan `npm run setup:demo-assets`, lalu muat ulang antrean |
+| Tombol "Absen Sekarang" tidak muncul | Jendela event demo sudah lewat | Jalankan `npm run demo:shift-event -- --apply` |
 | Buku tamu kosong | Belum ada laporan milik akun demo | Buat satu laporan tamu lewat form, lalu refresh |
 | E-surat kosong | Belum ada pengajuan milik akun demo | Ajukan satu surat lewat form, lalu buka Riwayat Pengajuan |
 | Tombol SOS tidak mengirim / "Terlalu banyak permintaan SOS" | Koordinat belum diisi, izin lokasi ditolak, atau rate limit pengiriman SOS | Ambil lokasi GPS atau isi koordinat manual yang sah; tunggu 1 menit bila terkena rate limit |
@@ -166,7 +209,9 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 - [ ] `/api/health` merespons.
 - [ ] Flutter Web terbuka di port 5000.
 - [ ] Login akun demo berhasil dan saldo tampil.
-- [ ] `npm run verify:demo` di `backend/` menampilkan empat belas pemeriksaan OK.
+- [ ] `npm run setup:demo-assets -- --check` melaporkan semua aset tersedia.
+- [ ] Jendela event "Kerja Bakti Hari Ini (Demo)" sudah digeser dan berstatus berlangsung.
+- [ ] `npm run verify:demo` di `backend/` menampilkan lima belas pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.
@@ -174,7 +219,9 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
 ## Kalimat batasan yang jujur
 
 Jika ditanya tentang modul lain, jawab bahwa saat ini yang sudah terhubung
-end-to-end adalah autentikasi, profil, keuangan read-only, buku tamu, e-surat,
-inventaris, SOS, agenda (read-only), absensi, berita, notifikasi, dan aspirasi. Modul lain sudah memiliki rancangan UI dan akan diintegrasikan
-pada tahap berikutnya. Database dan API sudah dipisahkan sehingga penambahan
-modul tidak mengubah arsitektur.
+end-to-end adalah autentikasi, profil, keuangan (termasuk unggah bukti,
+verifikasi pengurus, dan PDF kas), buku tamu, e-surat (PDF + QR setelah
+disetujui), inventaris, SOS, agenda (read-only), absensi, berita, notifikasi,
+dan aspirasi. Modul admin belum memiliki UI/API. Agenda belum dapat dikelola
+dari aplikasi. Verifikasi QR surat masih memerlukan login. Database dan API
+sudah dipisahkan sehingga penambahan modul tidak mengubah arsitektur.

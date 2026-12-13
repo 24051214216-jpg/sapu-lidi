@@ -41,21 +41,47 @@ export const paymentStorageDir = env.attendance.uploadDir
 
 fs.mkdirSync(paymentStorageDir, { recursive: true });
 
-/** Mengubah nama berkas bukti menjadi path absolut yang aman. */
-export function resolvePaymentProofPath(filename) {
-  const base = path.basename(String(filename ?? ''));
+/**
+ * Mengubah path relatif (boleh mengandung subfolder, mis. `demo/bukti.jpg`)
+ * menjadi path absolut di dalam direktori penyimpanan privat.
+ *
+ * Path absolut, segmen `..`, dan karakter NUL ditolak agar tidak dapat
+ * keluar dari direktori penyimpanan.
+ */
+function resolvePrivateStoragePath(baseDir, filename) {
+  const value = String(filename ?? '').trim();
 
-  if (!base || base !== String(filename ?? '').trim()) {
+  if (!value || value.includes('\0') || path.isAbsolute(value)) {
     return null;
   }
 
-  const absolute = path.join(paymentStorageDir, base);
+  // Tolak path absolut gaya Windows juga saat kode berjalan di Linux.
+  if (/^[a-zA-Z]:/.test(value) || /^[\\/]/.test(value)) {
+    return null;
+  }
 
-  if (!absolute.startsWith(paymentStorageDir)) {
+  const segments = value
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment.length > 0 && segment !== '.');
+
+  if (segments.length === 0 || segments.includes('..')) {
+    return null;
+  }
+
+  const root = path.resolve(baseDir);
+  const absolute = path.resolve(root, ...segments);
+
+  if (!absolute.startsWith(root + path.sep)) {
     return null;
   }
 
   return absolute;
+}
+
+/** Mengubah nama berkas bukti menjadi path absolut yang aman. */
+export function resolvePaymentProofPath(filename) {
+  return resolvePrivateStoragePath(paymentStorageDir, filename);
 }
 
 /** Direktori privat penyimpanan PDF surat resmi E-Surat. */

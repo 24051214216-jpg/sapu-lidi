@@ -8,7 +8,10 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "node --test \"tests/**/*.test.js\"",
-    "verify:demo": "node scripts/verify-demo.js"
+    "verify:demo": "node scripts/verify-demo.js",
+    "setup:demo-assets": "node scripts/setup-demo-assets.js",
+    "demo:shift-event": "node scripts/shift-demo-event.js",
+    "demo:cleanup-test-data": "node scripts/cleanup-demo-test-data.js"
   },
   "keywords": [
     "sapulidi",

@@ -60,6 +60,10 @@ class _FinancePageState extends State<FinancePage> {
 
   bool get _isVerifier => _role == 'KETUA_RT' || _role == 'KOORDINATOR';
 
+  /// Hanya warga yang boleh mengajukan pembayaran iuran (lihat
+  /// `canSubmitPayment` di backend).
+  bool get _canSubmitPayment => _role == 'WARGA';
+
   @override
   void initState() {
     super.initState();
@@ -544,7 +548,7 @@ class _FinancePageState extends State<FinancePage> {
                     ),
                   ),
               ],
-              if (invoice.status == 'BELUM_BAYAR') ...[
+              if (invoice.status == 'BELUM_BAYAR' && _canSubmitPayment) ...[
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -1521,8 +1525,8 @@ class _FinancePageState extends State<FinancePage> {
             _emptyInformation(
               icon: Icons.receipt_long_outlined,
               title: 'Belum ada tagihan iuran',
-              description: 'Tagihan akan muncul di sini setelah bendahara '
-                  'menerbitkannya.',
+              description: 'Tagihan akan muncul di sini setelah pengurus '
+                  'keuangan menerbitkannya.',
             )
           else
             ...tagihan.take(3).map(
@@ -1616,58 +1620,60 @@ class _FinancePageState extends State<FinancePage> {
               ],
             ),
           ),
-          const SizedBox(height: 13),
+          if (_canSubmitPayment) ...[
+            const SizedBox(height: 13),
 
-          // Tombol unggah bukti transfer.
-          SizedBox(
-            width: double.infinity,
-            height: 43,
-            child: FilledButton.icon(
-              onPressed: () {
-                final aktif = _summary?.tagihanAktif;
+            // Tombol unggah bukti transfer.
+            SizedBox(
+              width: double.infinity,
+              height: 43,
+              child: FilledButton.icon(
+                onPressed: () {
+                  final aktif = _summary?.tagihanAktif;
 
-                if (aktif == null) {
-                  _showMessage('Semua tagihan iuran sudah lunas.');
-                  return;
-                }
+                  if (aktif == null) {
+                    _showMessage('Semua tagihan iuran sudah lunas.');
+                    return;
+                  }
 
-                if (aktif.status == 'MENUNGGU_VERIFIKASI') {
-                  _showMessage(
-                    'Pembayaran ${aktif.periode} sedang menunggu '
-                    'verifikasi pengurus.',
-                  );
-                  return;
-                }
+                  if (aktif.status == 'MENUNGGU_VERIFIKASI') {
+                    _showMessage(
+                      'Pembayaran ${aktif.periode} sedang menunggu '
+                      'verifikasi pengurus.',
+                    );
+                    return;
+                  }
 
-                if (aktif.status != 'BELUM_BAYAR') {
-                  _showMessage(
-                    'Tagihan ${aktif.periode} berstatus ${aktif.statusLabel}.',
-                  );
-                  return;
-                }
+                  if (aktif.status != 'BELUM_BAYAR') {
+                    _showMessage(
+                      'Tagihan ${aktif.periode} berstatus ${aktif.statusLabel}.',
+                    );
+                    return;
+                  }
 
-                _openUploadSheet(aktif);
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: _green,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
+                  _openUploadSheet(aktif);
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: _green,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
                 ),
-              ),
-              icon: const Icon(
-                Icons.upload_file_rounded,
-                size: 17,
-              ),
-              label: Text(
-                'Upload Bukti Transfer Manual',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                icon: const Icon(
+                  Icons.upload_file_rounded,
+                  size: 17,
+                ),
+                label: Text(
+                  'Upload Bukti Transfer Manual',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -2077,7 +2083,7 @@ class _FinancePageState extends State<FinancePage> {
   }
 
   // ============================================================
-  // BANTUAN BENDAHARA RT
+  // BANTUAN PENGURUS KEUANGAN
   // ============================================================
 
   Widget _buildHelpCard(BuildContext context) {
@@ -2105,7 +2111,7 @@ class _FinancePageState extends State<FinancePage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Hubungi Bendahara RT',
+                  'Hubungi Pengurus Keuangan',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -2139,7 +2145,7 @@ class _FinancePageState extends State<FinancePage> {
                     color: _green,
                   ),
                   label: Text(
-                    'Chat Bendahara',
+                    'Chat Pengurus Keuangan',
                     style: GoogleFonts.inter(
                       fontSize: 9,
                       fontWeight: FontWeight.w800,
