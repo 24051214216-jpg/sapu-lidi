@@ -122,7 +122,8 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    atau pengurus; verifikasi token QR masih memerlukan login.
 7. **Inventaris** - buka menu Inventaris. Tunjukkan katalog dari database
    (Tenda Lipat 3x3, Kursi Plastik, Speaker Portabel, Mesin Pemotong
-   Rumput) beserta stok tersedia. Klik nama aset untuk melihat detail.
+   Rumput, cangkul, sekop, sapu halaman, tikar lipat, terop kegiatan, dan
+   gerobak sorong/arko) beserta stok tersedia. Klik nama aset untuk melihat detail.
    Untuk aset dengan stok tersedia, buka form pinjam, pilih jumlah, pilih
    tanggal mulai dan pengembalian (maks. 3 hari), setujui ketentuan, lalu
    kirim. Buka Riwayat Peminjaman untuk melihat pengajuan baru. Jelaskan

@@ -349,7 +349,13 @@ VALUES
   ('81111111-1111-4111-8111-111111111101', 'Tenda Lipat 3x3',        'Perlengkapan Acara', 'BAIK', 6, 5, NOW(), NOW()),
   ('81111111-1111-4111-8111-111111111102', 'Kursi Plastik',          'Perlengkapan Acara', 'BAIK', 80, 80, NOW(), NOW()),
   ('81111111-1111-4111-8111-111111111103', 'Speaker Portabel',       'Elektronik', 'BAIK', 2, 2, NOW(), NOW()),
-  ('81111111-1111-4111-8111-111111111104', 'Mesin Pemotong Rumput',  'Peralatan Kerja', 'BAIK', 1, 0, NOW(), NOW())
+  ('81111111-1111-4111-8111-111111111104', 'Mesin Pemotong Rumput',  'Peralatan Kerja', 'BAIK', 1, 0, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111105', 'Cangkul',                'Peralatan Kerja', 'BAIK', 10, 10, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111106', 'Sekop',                  'Peralatan Kerja', 'BAIK', 10, 10, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111107', 'Sapu Halaman',           'Peralatan Kerja', 'BAIK', 12, 12, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111108', 'Tikar Lipat',            'Perlengkapan Acara', 'BAIK', 8, 8, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111109', 'Terop Kegiatan',         'Perlengkapan Acara', 'BAIK', 2, 2, NOW(), NOW()),
+  ('81111111-1111-4111-8111-111111111110', 'Gerobak Sorong (Arko)',  'Peralatan Kerja', 'BAIK', 4, 4, NOW(), NOW())
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public."AssetLoan" (
