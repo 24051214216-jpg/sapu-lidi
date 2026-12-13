@@ -267,6 +267,79 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- ----------------------------------------------------------------------------
+-- 7b. Aspirasi warga (Aspiration, AspirationSupport, AspirationComment)
+-- ----------------------------------------------------------------------------
+INSERT INTO public."Aspiration" (
+  id, "userId", judul, isi, kategori, status, "gambarUrl", "gambarCaption",
+  tanggapan, "tanggapanOleh", "createdAt", "updatedAt"
+)
+VALUES
+  (
+    '91111111-1111-4111-8111-111111111101',
+    '11111111-1111-4111-8111-111111111111',
+    'Penambahan Titik Lampu Jalan LED Tenaga Surya di Gang 3 & Pos Ronda',
+    'Kondisi jalan gang 3 cukup gelap saat malam hari, rawan bagi lansia dan anak-anak yang pulang les atau mengaji. Kami usulkan pengadaan 3 lampu solar panel otomatis.',
+    'Fasilitas Umum',
+    'DIPROSES',
+    'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=600&q=80',
+    'Kondisi Tiang Gang 3 Saat Malam',
+    'Alhamdulillah usulan disetujui musyawarah warga. Material 3 set lampu solar cell 100W sudah dibeli via Kas RT. Pemasangan serentak Minggu besok saat kerja bakti.',
+    'Ketua RT 05 (Demo)',
+    NOW() - INTERVAL '2 days', NOW()
+  ),
+  (
+    '91111111-1111-4111-8111-111111111102',
+    '11111111-1111-4111-8111-111111111111',
+    'Jadwal Kerja Bakti Khusus Pembersihan Gorong-gorong Induk Saluran RW',
+    'Menjelang musim hujan deras, endapan lumpur dan sampah daun di saluran depan gerbang barat sudah mengendap setinggi 30cm. Perlu pengerukan gotong royong sebelum terjadi luapan banjir.',
+    'Kebersihan',
+    'DIAJUKAN',
+    NULL, NULL, NULL, NULL,
+    NOW() - INTERVAL '1 day', NOW()
+  ),
+  (
+    '91111111-1111-4111-8111-111111111103',
+    '11111111-1111-4111-8111-111111111111',
+    'Pengadaan Tong Sampah Terpilah (Organik & Anorganik) di Area Taman Bermain RT',
+    'Taman RT sering digunakan anak-anak sore hari. Butuh pemilahan wadah sampah agar tidak berserakan dan mendidik kepedulian lingkungan sejak dini.',
+    'Kebersihan',
+    'SELESAI',
+    'https://images.unsplash.com/photo-1532996122724-e3c54a0b15b?auto=format&fit=crop&w=600&q=80',
+    'Realisasi Tong Sampah Terpilah',
+    NULL, NULL,
+    NOW() - INTERVAL '7 days', NOW()
+  )
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public."AspirationSupport" (id, "aspirationId", "userId", "createdAt")
+VALUES
+  ('92111111-1111-4111-8111-111111111101', '91111111-1111-4111-8111-111111111101', '11111111-1111-4111-8111-111111111113', NOW() - INTERVAL '2 days'),
+  ('92111111-1111-4111-8111-111111111102', '91111111-1111-4111-8111-111111111102', '11111111-1111-4111-8111-111111111112', NOW() - INTERVAL '1 day'),
+  ('92111111-1111-4111-8111-111111111103', '91111111-1111-4111-8111-111111111103', '11111111-1111-4111-8111-111111111112', NOW() - INTERVAL '7 days'),
+  ('92111111-1111-4111-8111-111111111104', '91111111-1111-4111-8111-111111111103', '11111111-1111-4111-8111-111111111113', NOW() - INTERVAL '7 days')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public."AspirationComment" (id, "aspirationId", "userId", isi, "createdAt")
+VALUES
+  (
+    '93111111-1111-4111-8111-111111111101',
+    '91111111-1111-4111-8111-111111111102',
+    '11111111-1111-4111-8111-111111111112',
+    'Terima kasih usulannya. Jadwal pengerukan kami bahas pada musyawarah akhir pekan ini.',
+    NOW() - INTERVAL '1 day'
+  )
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public."AspirationStatusHistory" (
+  id, "aspirationId", "fromStatus", "toStatus", "changedBy", alasan, "createdAt"
+)
+VALUES
+  ('94111111-1111-4111-8111-111111111101', '91111111-1111-4111-8111-111111111101', 'DIAJUKAN', 'DIPROSES', '11111111-1111-4111-8111-111111111112', 'Disetujui musyawarah warga', NOW() - INTERVAL '2 days'),
+  ('94111111-1111-4111-8111-111111111102', '91111111-1111-4111-8111-111111111103', 'DIAJUKAN', 'DIPROSES', '11111111-1111-4111-8111-111111111112', NULL, NOW() - INTERVAL '7 days'),
+  ('94111111-1111-4111-8111-111111111103', '91111111-1111-4111-8111-111111111103', 'DIPROSES', 'SELESAI', '11111111-1111-4111-8111-111111111112', 'Tong terpilah terpasang di taman RT', NOW() - INTERVAL '6 days')
+ON CONFLICT (id) DO NOTHING;
+
+-- ----------------------------------------------------------------------------
 -- 8. Inventaris (Asset) dan peminjaman (AssetLoan)
 -- ----------------------------------------------------------------------------
 INSERT INTO public."Asset" (

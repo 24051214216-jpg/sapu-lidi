@@ -111,6 +111,100 @@ CREATE TABLE public."AssetLoan" (
 
 
 --
+-- Name: Aspiration; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."Aspiration" (
+    id uuid NOT NULL,
+    "userId" uuid NOT NULL,
+    judul text NOT NULL,
+    isi text NOT NULL,
+    kategori text NOT NULL,
+    status text DEFAULT 'DIAJUKAN'::text NOT NULL,
+    "gambarUrl" text,
+    "gambarCaption" text,
+    tanggapan text,
+    "tanggapanOleh" text,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(3) without time zone NOT NULL,
+    "deletedAt" timestamp(3) without time zone,
+    CONSTRAINT "Aspiration_pkey" PRIMARY KEY (id)
+);
+
+
+CREATE TABLE public."AspirationSupport" (
+    id uuid NOT NULL,
+    "aspirationId" uuid NOT NULL,
+    "userId" uuid NOT NULL,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT "AspirationSupport_pkey" PRIMARY KEY (id),
+    CONSTRAINT "AspirationSupport_userId_aspirationId_key" UNIQUE ("userId", "aspirationId")
+);
+
+
+CREATE TABLE public."AspirationComment" (
+    id uuid NOT NULL,
+    "aspirationId" uuid NOT NULL,
+    "userId" uuid NOT NULL,
+    isi text NOT NULL,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT "AspirationComment_pkey" PRIMARY KEY (id)
+);
+
+
+CREATE TABLE public."AspirationStatusHistory" (
+    id uuid NOT NULL,
+    "aspirationId" uuid NOT NULL,
+    "fromStatus" text,
+    "toStatus" text NOT NULL,
+    "changedBy" uuid NOT NULL,
+    alasan text,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT "AspirationStatusHistory_pkey" PRIMARY KEY (id)
+);
+
+
+CREATE INDEX "Aspiration_status_createdAt_idx"
+  ON public."Aspiration" (status, "createdAt" DESC);
+
+
+CREATE INDEX "AspirationSupport_aspirationId_idx"
+  ON public."AspirationSupport" ("aspirationId");
+
+
+CREATE INDEX "AspirationComment_aspirationId_createdAt_idx"
+  ON public."AspirationComment" ("aspirationId", "createdAt");
+
+
+ALTER TABLE ONLY public."Aspiration"
+    ADD CONSTRAINT "Aspiration_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+ALTER TABLE ONLY public."AspirationSupport"
+    ADD CONSTRAINT "AspirationSupport_aspirationId_fkey" FOREIGN KEY ("aspirationId") REFERENCES public."Aspiration"(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+ALTER TABLE ONLY public."AspirationSupport"
+    ADD CONSTRAINT "AspirationSupport_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+ALTER TABLE ONLY public."AspirationComment"
+    ADD CONSTRAINT "AspirationComment_aspirationId_fkey" FOREIGN KEY ("aspirationId") REFERENCES public."Aspiration"(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+ALTER TABLE ONLY public."AspirationComment"
+    ADD CONSTRAINT "AspirationComment_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+ALTER TABLE ONLY public."AspirationStatusHistory"
+    ADD CONSTRAINT "AspirationStatusHistory_aspirationId_fkey" FOREIGN KEY ("aspirationId") REFERENCES public."Aspiration"(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+ALTER TABLE ONLY public."AspirationStatusHistory"
+    ADD CONSTRAINT "AspirationStatusHistory_changedBy_fkey" FOREIGN KEY ("changedBy") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
 -- Name: Attendance; Type: TABLE; Schema: public; Owner: -
 --
 

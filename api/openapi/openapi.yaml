@@ -1239,6 +1239,351 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /aspirations:
+    get:
+      tags: [Aspirasi]
+      summary: Daftar aspirasi warga
+      description: >
+        Semua pengguna terautentikasi dapat melihat daftar aspirasi.
+        Query opsional `kategori`, `status`, `q`, `mineOnly=true`,
+        `limit`, `offset`. Sertakan `supportCount`, `commentCount`,
+        dan `viewerSupported` terhadap pengguna yang sedang login,
+        serta `counts` statistik dari server.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: kategori
+          schema: { type: string, enum: [Fasilitas Umum, Kebersihan, Keamanan, Sosial] }
+        - in: query
+          name: status
+          schema: { type: string, enum: [DIAJUKAN, DIPROSES, SELESAI, DITOLAK] }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 100 }
+        - in: query
+          name: mineOnly
+          schema: { type: boolean, default: false }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: Daftar aspirasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspirations:
+                        type: array
+                        items: { $ref: '#/components/schemas/Aspiration' }
+                      total: { type: integer }
+                      counts:
+                        type: object
+                        properties:
+                          diusulkan: { type: integer }
+                          diproses: { type: integer }
+                          selesai: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Aspirasi]
+      summary: Mengajukan aspirasi (khusus warga)
+      description: >
+        Pengajuan baru selalu berstatus `DIAJUKAN` dan tercatat di
+        riwayat status yang diaudit.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAspirationRequest' }
+      responses:
+        '201':
+          description: Aspirasi diajukan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspiration: { $ref: '#/components/schemas/Aspiration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /aspirations/{id}:
+    get:
+      tags: [Aspirasi]
+      summary: Detail aspirasi beserta komentar
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detail aspirasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspiration: { $ref: '#/components/schemas/Aspiration' }
+                      comments:
+                        type: array
+                        items: { $ref: '#/components/schemas/AspirationComment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Aspirasi]
+      summary: Mengubah aspirasi
+      description: >
+        Ketua RT dapat mengubah semua aspirasi; penulis hanya miliknya
+        yang masih `DIAJUKAN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateAspirationRequest' }
+      responses:
+        '200':
+          description: Aspirasi diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspiration: { $ref: '#/components/schemas/Aspiration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Aspirasi]
+      summary: Mengarsipkan aspirasi (soft-delete)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Aspirasi dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspiration: { $ref: '#/components/schemas/Aspiration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /aspirations/{id}/support:
+    post:
+      tags: [Aspirasi]
+      summary: Mendukung aspirasi
+      description: >
+        Satu dukungan per pengguna per aspirasi; dukungan ganda
+        mengembalikan 409.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Dukungan tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspiration: { $ref: '#/components/schemas/Aspiration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Aspirasi]
+      summary: Membatalkan dukungan sendiri
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Dukungan dibatalkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspiration: { $ref: '#/components/schemas/Aspiration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /aspirations/{id}/comments:
+    post:
+      tags: [Aspirasi]
+      summary: Menambah komentar
+      description: >
+        Aspirasi yang telah ditolak tidak dapat dikomentari (409).
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAspirationCommentRequest' }
+      responses:
+        '201':
+          description: Komentar ditambahkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      comment: { $ref: '#/components/schemas/AspirationComment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /aspirations/{id}/history:
+    get:
+      tags: [Aspirasi]
+      summary: Riwayat perubahan status
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Riwayat status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      history:
+                        type: array
+                        items: { $ref: '#/components/schemas/AspirationStatusHistory' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /aspirations/{id}/status:
+    patch:
+      tags: [Aspirasi]
+      summary: Mengubah status aspirasi (Ketua RT)
+      description: >
+        Transisi: `DIAJUKAN` ke `DIPROSES`/`DITOLAK`; `DIPROSES` ke
+        `SELESAI`/`DITOLAK`; `SELESAI` dan `DITOLAK` final. Setiap
+        perubahan dicatat di riwayat status dalam transaksi yang sama.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateAspirationStatusRequest' }
+      responses:
+        '200':
+          description: Status diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      aspiration: { $ref: '#/components/schemas/Aspiration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -1585,6 +1930,87 @@ components:
         judul: { type: string }
         pesan: { type: string }
         isRead: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true }
+    CreateAspirationRequest:
+      type: object
+      required: [judul, isi, kategori]
+      properties:
+        judul: { type: string, minLength: 5, maxLength: 150 }
+        isi: { type: string, minLength: 10, maxLength: 2000 }
+        kategori:
+          type: string
+          enum: [Fasilitas Umum, Kebersihan, Keamanan, Sosial]
+        gambarUrl: { type: string, maxLength: 500, nullable: true }
+        gambarCaption: { type: string, maxLength: 200, nullable: true }
+    UpdateAspirationRequest:
+      type: object
+      properties:
+        judul: { type: string, minLength: 5, maxLength: 150 }
+        isi: { type: string, minLength: 10, maxLength: 2000 }
+        kategori:
+          type: string
+          enum: [Fasilitas Umum, Kebersihan, Keamanan, Sosial]
+        gambarUrl: { type: string, maxLength: 500, nullable: true }
+        gambarCaption: { type: string, maxLength: 200, nullable: true }
+    CreateAspirationCommentRequest:
+      type: object
+      required: [isi]
+      properties:
+        isi: { type: string, minLength: 1, maxLength: 1000 }
+    UpdateAspirationStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [DIAJUKAN, DIPROSES, SELESAI, DITOLAK]
+        alasan: { type: string, maxLength: 500, nullable: true }
+        tanggapan: { type: string, maxLength: 2000, nullable: true }
+    Aspiration:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        judul: { type: string }
+        isi: { type: string }
+        kategori: { type: string }
+        status:
+          type: string
+          enum: [DIAJUKAN, DIPROSES, SELESAI, DITOLAK]
+        statusLabel: { type: string }
+        gambarUrl: { type: string, nullable: true }
+        gambarCaption: { type: string, nullable: true }
+        tanggapan: { type: string, nullable: true }
+        tanggapanOleh: { type: string, nullable: true }
+        namaPengaju: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        supportCount: { type: integer }
+        commentCount: { type: integer }
+        viewerSupported: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AspirationComment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        aspirationId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        isi: { type: string }
+        namaKomentator: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+    AspirationStatusHistory:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        aspirationId: { type: string, format: uuid }
+        fromStatus: { type: string, nullable: true }
+        toStatus: { type: string }
+        changedBy: { type: string, format: uuid }
+        namaPetugas: { type: string, nullable: true }
+        alasan: { type: string, nullable: true }
         createdAt: { type: string, format: date-time, nullable: true }
     SuccessEnvelope:
       type: object

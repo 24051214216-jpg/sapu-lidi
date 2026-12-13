@@ -247,7 +247,13 @@ class _MainShellPageState extends State<MainShellPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const AspirasiPage(),
+        builder: (_) => AspirasiPage(
+          user: _user,
+          onOpenProfile: () {
+            Navigator.of(context).pop();
+            _navigateTo(4);
+          },
+        ),
       ),
     );
   }

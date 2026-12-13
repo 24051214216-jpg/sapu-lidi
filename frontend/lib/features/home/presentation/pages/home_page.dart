@@ -818,7 +818,13 @@ class HomePage extends StatelessWidget {
         color: const Color(0xFFFFF4DC),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => const AspirasiPage(),
+            builder: (_) => AspirasiPage(
+              user: user,
+              onOpenProfile: () {
+                Navigator.of(context).pop();
+                onNavigate(4);
+              },
+            ),
           ),
         ),
       ),

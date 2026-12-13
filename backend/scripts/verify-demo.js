@@ -16,6 +16,7 @@
  * 10. daftar absensi.
  * 11. daftar berita.
  * 12. daftar notifikasi.
+ * 13. daftar aspirasi.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -256,6 +257,21 @@ async function run() {
     Array.isArray(notificationList)
       ? `${notificationList.length} notifikasi, ${notifications.body.data.unreadCount ?? 0} belum dibaca`
       : notifications.body?.message,
+  );
+
+  const aspirations = await requestJson('/api/v1/aspirations?limit=3', {
+    headers: authHeaders,
+  });
+  const aspirationList = aspirations.body?.data?.aspirations;
+
+  record(
+    'Daftar aspirasi',
+    aspirations.response.ok &&
+      aspirations.body?.success === true &&
+      Array.isArray(aspirationList),
+    Array.isArray(aspirationList)
+      ? `${aspirationList.length} aspirasi`
+      : aspirations.body?.message,
   );
 }
 

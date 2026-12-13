@@ -379,6 +379,40 @@ Aturan bisnis dan validasi:
   modul lain menggunakan fungsi internal `createNotification` pada
   service (belum terekspos sebagai endpoint tulis).
 
+## Aspirasi
+
+Migration `20261212_create_aspirations.sql` membuat tabel
+`Aspiration`, `AspirationSupport`, `AspirationComment`, dan
+`AspirationStatusHistory` (snapshot skema dan seed demo diperbarui).
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/aspirations` | - (query `kategori`, `status`, `q`, `mineOnly`, `limit`, `offset` opsional) | Bearer | Daftar aspirasi + statistik (`counts`) dari server |
+| POST | `/aspirations` | `judul`, `isi`, `kategori`, `gambarUrl`/`gambarCaption` opsional | Bearer (WARGA) | Pengajuan baru berstatus `DIAJUKAN` |
+| GET | `/aspirations/{id}` | - | Bearer | Detail + komentar |
+| PUT | `/aspirations/{id}` | `judul`/`isi`/`kategori`/`gambarUrl`/`gambarCaption` opsional | Bearer | Ketua RT semua; penulis hanya miliknya yang `DIAJUKAN` |
+| DELETE | `/aspirations/{id}` | - | Bearer | Arsip lunak sesuai kewenangan yang sama |
+| POST | `/aspirations/{id}/support` | - | Bearer | Dukung sekali per pengguna (ganda → 409) |
+| DELETE | `/aspirations/{id}/support` | - | Bearer | Batalkan dukungan sendiri (idempoten) |
+| POST | `/aspirations/{id}/comments` | `isi` | Bearer | Komentar; aspirasi `DITOLAK` tidak dapat dikomentari (409) |
+| GET | `/aspirations/{id}/history` | - | Bearer | Jejak perubahan status |
+| PATCH | `/aspirations/{id}/status` | `status`, `alasan`/`tanggapan` opsional | Bearer (KETUA_RT) | Transisi dengan jejak status dalam satu transaksi |
+
+Aturan bisnis dan validasi:
+
+- Hanya `WARGA` yang dapat mengajukan. Status awal selalu `DIAJUKAN`.
+- Judul 5–150 karakter; isi 10–2000 karakter; kategori salah satu dari
+  Fasilitas Umum, Kebersihan, Keamanan, Sosial.
+- Transisi status: `DIAJUKAN` → `DIPROSES`/`DITOLAK`;
+  `DIPROSES` → `SELESAI`/`DITOLAK`; `SELESAI` dan `DITOLAK` final.
+  Setiap perubahan dicatat di `AspirationStatusHistory` bersama
+  identitas petugas, alasan, dan tanggapan resmi (bila diisi).
+- Dukungan dijamin unik per pengguna per aspirasi oleh constraint
+  database; duplikat menghasilkan 409.
+- Ambang visibilitas musyawarah pada UI mengikuti aturan lama yang
+  tertulis di halaman (100 dukungan), kini dihitung dari jumlah
+  dukungan nyata dari server.
+
 ## Health
 
 | Method | Path | Auth | Keterangan |

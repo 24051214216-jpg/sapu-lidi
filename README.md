@@ -24,7 +24,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
 | Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
-| Aspirasi | Masih simulasi lokal dan belum punya API |
+| Aspirasi (pengajuan, dukungan, komentar, status oleh Ketua RT) | Berjalan end-to-end |
 | Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
@@ -151,6 +151,14 @@ Base URL: `/api/v1`.
 | GET | `/notifications/unread-count` | Bearer | Jumlah notifikasi belum dibaca |
 | PATCH | `/notifications/read-all` | Bearer | Menandai semua notifikasi telah dibaca |
 | PATCH | `/notifications/{id}/read` | Bearer | Menandai satu notifikasi telah dibaca |
+| GET | `/aspirations` | Bearer | Daftar aspirasi + dukungan/komentar/status |
+| POST | `/aspirations` | Bearer (WARGA) | Mengajukan aspirasi |
+| GET | `/aspirations/{id}` | Bearer | Detail aspirasi + komentar |
+| PUT/DELETE | `/aspirations/{id}` | Bearer | Mengubah/mengarsipkan sesuai kewenangan |
+| POST/DELETE | `/aspirations/{id}/support` | Bearer | Dukung/batalkan dukungan (unik per warga) |
+| POST | `/aspirations/{id}/comments` | Bearer | Menambah komentar |
+| GET | `/aspirations/{id}/history` | Bearer | Riwayat perubahan status |
+| PATCH | `/aspirations/{id}/status` | Bearer (KETUA_RT) | Mengubah status dengan tanggapan/alasan |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 
@@ -179,7 +187,7 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 ## Batasan yang diketahui
 
 - Modul bisnis selain autentikasi, keuangan read-only, buku tamu, e-surat,
-  inventaris, SOS, agenda read-only, absensi, berita, dan notifikasi belum punya API.
+  inventaris, SOS, agenda read-only, absensi, berita, notifikasi, dan aspirasi belum punya API.
   Agenda belum dapat dibuat/diubah lewat API pada tahap ini.
 - Deteksi mock GPS di Flutter Web tidak dapat diandalkan; flag `isMocked`
   hanya dicatat dari perangkat dan tidak otomatis menolak absensi. Foto

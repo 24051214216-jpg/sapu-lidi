@@ -96,7 +96,6 @@ class _BeritaPageState extends State<BeritaPage> {
   String _selectedScope = 'internal';
   String? _selectedStatus;
   String _selectedFormCategory = 'Kabar Umum';
-  NewsArticle? _editingArticle;
 
   String get _role => widget.user['role']?.toString() ?? 'WARGA';
 
@@ -641,7 +640,6 @@ class _BeritaPageState extends State<BeritaPage> {
 
   void _openSubmitForm({NewsArticle? editing}) {
     setState(() {
-      _editingArticle = editing;
       _titleController.text = editing?.judul ?? '';
       _bodyController.text = editing?.konten ?? '';
       _imageController.text = editing?.gambarUrl ?? '';

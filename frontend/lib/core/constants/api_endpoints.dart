@@ -61,6 +61,9 @@ abstract final class ApiEndpoints {
 
   // Notifikasi warga.
   static const String notifications = '/notifications';
+
+  // Aspirasi warga.
+  static const String aspirations = '/aspirations';
   // Health check.
   static const String health = '/health';
 }
