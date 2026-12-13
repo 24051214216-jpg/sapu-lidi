@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
@@ -111,6 +113,31 @@ class LetterRemoteDataSource {
     }
 
     return LetterRequestModel.fromJson(Map<String, dynamic>.from(letter));
+  }
+
+  /// PDF surat resmi (hanya setelah disetujui Ketua RT).
+  Future<Uint8List> downloadOfficialPdf(String letterId) {
+    return _downloadBytes('${ApiEndpoints.letters}/$letterId/pdf');
+  }
+
+  /// PDF bukti pengajuan untuk status apa pun.
+  Future<Uint8List> downloadReceiptPdf(String letterId) {
+    return _downloadBytes('${ApiEndpoints.letters}/$letterId/receipt.pdf');
+  }
+
+  Future<Uint8List> _downloadBytes(String path) async {
+    final response = await _dio.get(
+      path,
+      options: Options(responseType: ResponseType.bytes),
+    );
+
+    final data = response.data;
+
+    if (data is List<int>) {
+      return Uint8List.fromList(data);
+    }
+
+    throw const FormatException('Berkas PDF surat tidak valid.');
   }
 
   Map<String, dynamic> _readData(Object? body) {

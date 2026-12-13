@@ -2,12 +2,14 @@ import {
   SOS_STATUS,
   SOS_STATUS_LABEL,
 } from '../constants/emergency.js';
+import { ROLE_LABEL } from '../constants/finance.js';
 import {
   canManageSosRequestStatus,
   canTransitionSosStatus,
   canViewAllSosRequests,
 } from '../policies/emergency.policy.js';
 import * as emergencyRepository from '../repositories/emergency.repository.js';
+import * as financeRepository from '../repositories/finance.repository.js';
 import { AppError } from '../utils/app_error.js';
 
 function isoOrNull(value) {
@@ -18,6 +20,32 @@ function isoOrNull(value) {
   if (Number.isNaN(date.getTime())) return null;
 
   return date.toISOString();
+}
+
+/**
+ * Kontak darurat lingkungan dari data pengguna: petugas keamanan,
+ * Ketua RT, dan koordinator yang aktif.
+ */
+export async function getEmergencyContacts(
+  repository = financeRepository,
+) {
+  const rows = await repository.findContactsByRoles([
+    'PETUGAS_KEAMANAN',
+    'KETUA_RT',
+    'KOORDINATOR',
+  ]);
+
+  return {
+    contacts: rows.map((row) => ({
+      id: row.id,
+      nama: row.nama,
+      noHp: row.noHp,
+      role: row.role,
+      roleLabel: ROLE_LABEL[row.role] ?? row.role,
+      blokRumah: row.blokRumah ?? null,
+      noRumah: row.noRumah ?? null,
+    })),
+  };
 }
 
 export function formatSosRequest(row) {

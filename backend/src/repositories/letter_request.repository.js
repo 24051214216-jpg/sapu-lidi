@@ -6,6 +6,8 @@ const LETTER_COLUMNS = `
   l."jenisSurat",
   l.keperluan,
   l.status,
+  l."qrToken",
+  l."filePdf",
   l."createdAt",
   l."updatedAt",
   u.nama AS "namaPemohon",
@@ -101,4 +103,36 @@ export async function updateLetterStatus(id, status, client = pool) {
   if (result.rowCount === 0) return null;
 
   return findLetterById(id, client);
+}
+
+/** Menyimpan token QR dan nama berkas PDF surat resmi yang diterbitkan. */
+export async function updateLetterIssuance(id, qrToken, filePdf, client = pool) {
+  const result = await client.query(
+    `UPDATE public."Letter"
+     SET "qrToken" = $2,
+         "filePdf" = $3,
+         "updatedAt" = CURRENT_TIMESTAMP
+     WHERE id = $1
+       AND "deletedAt" IS NULL
+     RETURNING id`,
+    [id, qrToken, filePdf],
+  );
+
+  if (result.rowCount === 0) return null;
+
+  return findLetterById(id, client);
+}
+
+/** Mencari surat resmi berdasarkan token QR untuk verifikasi. */
+export async function findLetterByQrToken(qrToken, client = pool) {
+  const result = await client.query(
+    `SELECT ${LETTER_COLUMNS}
+     ${LETTER_FROM}
+     WHERE l."qrToken" = $1
+       AND l."deletedAt" IS NULL
+     LIMIT 1`,
+    [qrToken],
+  );
+
+  return result.rows[0] || null;
 }

@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   createSosRequest,
   formatSosRequest,
+  getEmergencyContacts,
   listSosRequests,
   updateSosRequestStatus,
 } from '../../../src/services/emergency.service.js';
@@ -314,4 +315,41 @@ test('updateSosRequestStatus menolak laporan yang tidak ditemukan', async () => 
       return true;
     },
   );
+});
+
+test('getEmergencyContacts meminta pengurus keamanan, ketua, dan koordinator', async () => {
+  let requestedRoles = null;
+  const repository = {
+    findContactsByRoles: async (roles) => {
+      requestedRoles = roles;
+      return [
+        {
+          id: 'petugas-1',
+          nama: 'Petugas Keamanan (Demo)',
+          noHp: '081200000011',
+          role: 'PETUGAS_KEAMANAN',
+          blokRumah: 'A',
+          noRumah: '3',
+        },
+        {
+          id: 'ketua-1',
+          nama: 'Ketua RT (Demo)',
+          noHp: '081200000010',
+          role: 'KETUA_RT',
+          blokRumah: 'A',
+          noRumah: '2',
+        },
+      ];
+    },
+  };
+
+  const data = await getEmergencyContacts(repository);
+
+  assert.deepEqual(requestedRoles, [
+    'PETUGAS_KEAMANAN',
+    'KETUA_RT',
+    'KOORDINATOR',
+  ]);
+  assert.equal(data.contacts[0].roleLabel, 'Petugas Keamanan');
+  assert.equal(data.contacts[1].noHp, '081200000010');
 });

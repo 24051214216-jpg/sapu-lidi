@@ -8,6 +8,7 @@ import {
   findUserByPhone,
   markUserEmailVerified,
   updateUserEmail,
+  updateUserName,
   updateUserPassword,
 } from '../repositories/user.repository.js';
 
@@ -547,4 +548,28 @@ export async function getCurrentUser(userId) {
     );
   }
   return publicUser(user);
+}
+
+/**
+ * Mengubah nama tampilan pengguna yang sedang login.
+ * Hanya nama yang berubah; nomor HP, blok/nomor rumah, peran, dan
+ * status akun tidak dapat diubah melalui endpoint ini.
+ */
+export async function updateCurrentUserName(userId, nama) {
+  const current = await findUserById(userId);
+
+  if (!isActiveUser(current)) {
+    throw new AppError(
+      'Pengguna tidak ditemukan atau akun tidak aktif.',
+      404,
+    );
+  }
+
+  const updated = await updateUserName(userId, nama);
+
+  if (!updated) {
+    throw new AppError('Pengguna tidak ditemukan.', 404);
+  }
+
+  return publicUser(updated);
 }

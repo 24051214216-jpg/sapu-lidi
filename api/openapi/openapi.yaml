@@ -169,6 +169,34 @@ paths:
                   message: { type: string }
                   data: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Auth]
+      summary: Mengubah nama tampilan profil
+      description: Hanya nama yang berubah; nomor HP, blok/nomor rumah, peran, dan status tidak dapat diubah.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama]
+              properties:
+                nama: { type: string, minLength: 3, maxLength: 100 }
+      responses:
+        '200':
+          description: Profil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /finance/summary:
     get:
       tags: [Finance]
@@ -186,6 +214,175 @@ paths:
                   success: { type: boolean }
                   message: { type: string }
                   data: { $ref: '#/components/schemas/FinanceSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /finance/payments:
+    post:
+      tags: [Finance]
+      summary: Mengajukan pembayaran iuran dengan bukti transfer
+      description: >
+        Multipart: field teks `invoiceId` dan `jumlah` (harus sama
+        dengan total tagihan) serta berkas `bukti` (JPEG/PNG/WebP,
+        maks 5 MB, diverifikasi dari magic bytes). Tagihan berubah
+        menjadi `MENUNGGU_VERIFIKASI`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [invoiceId, jumlah, bukti]
+              properties:
+                invoiceId: { type: string, format: uuid }
+                jumlah: { type: number }
+                bukti: { type: string, format: binary }
+      responses:
+        '201':
+          description: Pembayaran diajukan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      payment: { $ref: '#/components/schemas/Payment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /finance/payments/pending:
+    get:
+      tags: [Finance]
+      summary: Antrean verifikasi pembayaran (pengurus)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Antrean pembayaran
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      payments:
+                        type: array
+                        items: { $ref: '#/components/schemas/Payment' }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /finance/payments/{id}/proof:
+    get:
+      tags: [Finance]
+      summary: Berkas bukti transfer
+      description: Hanya pemilik pembayaran atau pengurus (Ketua RT/Koordinator).
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Berkas gambar bukti transfer
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /finance/payments/{id}/verify:
+    patch:
+      tags: [Finance]
+      summary: Memverifikasi pembayaran (pengurus)
+      description: >
+        `DITERIMA`: pembayaran diterima, tagihan menjadi `LUNAS`,
+        dan mutasi kas `MASUK` tercatat. `DITOLAK`: pembayaran
+        ditolak dan tagihan kembali `BELUM_BAYAR`. Seluruhnya dalam
+        satu transaksi.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [DITERIMA, DITOLAK] }
+      responses:
+        '200':
+          description: Status pembayaran diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      payment: { $ref: '#/components/schemas/Payment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /finance/cash-report.pdf:
+    get:
+      tags: [Finance]
+      summary: PDF laporan kas
+      description: PDF laporan kas dibuat dari data server (ringkasan dan mutasi buku kas).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berkas PDF laporan kas
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /finance/contacts:
+    get:
+      tags: [Finance]
+      summary: Kontak pengurus keuangan
+      description: Ketua RT dan Koordinator aktif dari tabel User.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Kontak pengurus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      contacts:
+                        type: array
+                        items: { $ref: '#/components/schemas/FinanceContact' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /guests:
     get:
@@ -448,6 +645,76 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /letters/verify/{token}:
+    get:
+      tags: [Letter]
+      summary: Verifikasi surat dari token QR
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Ringkasan surat terverifikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      letter: { $ref: '#/components/schemas/Letter' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /letters/{id}/pdf:
+    get:
+      tags: [Letter]
+      summary: PDF surat resmi + QR
+      description: Hanya tersedia setelah pengajuan disetujui Ketua RT (status SELESAI); selain itu 409.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Berkas PDF surat resmi
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /letters/{id}/receipt.pdf:
+    get:
+      tags: [Letter]
+      summary: PDF bukti pengajuan
+      description: Dapat diunduh untuk status apa pun oleh pemilik/pengurus.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Berkas PDF bukti pengajuan
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /inventory/assets:
     get:
       tags: [Inventaris]
@@ -692,6 +959,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /emergencies/contacts:
+    get:
+      tags: [Emergency]
+      summary: Kontak darurat lingkungan
+      description: Petugas keamanan, Ketua RT, dan Koordinator aktif dari tabel User.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Kontak darurat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      contacts:
+                        type: array
+                        items: { $ref: '#/components/schemas/FinanceContact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /emergencies/{id}/status:
     patch:
       tags: [SOS]
@@ -1717,6 +2008,8 @@ components:
           enum: [PENDING, DIPROSES, SELESAI, DITOLAK]
         statusLabel: { type: string, example: Menunggu Verifikasi }
         isFinal: { type: boolean }
+        hasOfficialPdf: { type: boolean }
+        qrToken: { type: string, nullable: true }
         namaPemohon: { type: string, nullable: true }
         noHpPemohon: { type: string, nullable: true }
         blokRumah: { type: string, nullable: true }
@@ -2012,6 +2305,32 @@ components:
         namaPetugas: { type: string, nullable: true }
         alasan: { type: string, nullable: true }
         createdAt: { type: string, format: date-time, nullable: true }
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        periode: { type: string }
+        jumlah: { type: integer }
+        status:
+          type: string
+          enum: [PENDING, DITERIMA, DITOLAK]
+        statusLabel: { type: string }
+        hasBukti: { type: boolean }
+        namaPembayar: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+    FinanceContact:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nama: { type: string }
+        noHp: { type: string }
+        role: { type: string }
+        roleLabel: { type: string }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
     SuccessEnvelope:
       type: object
       properties:

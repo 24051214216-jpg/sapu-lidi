@@ -15,6 +15,8 @@ class LetterRequest {
     this.blokRumah,
     this.noRumah,
     this.updatedAt,
+    this.hasOfficialPdf = false,
+    this.qrToken,
   });
 
   final String id;
@@ -33,6 +35,12 @@ class LetterRequest {
   final String? blokRumah;
   final String? noRumah;
   final DateTime? updatedAt;
+
+  /// PDF surat resmi + QR tersedia setelah Ketua RT menyetujui surat.
+  final bool hasOfficialPdf;
+
+  /// Token QR pada PDF resmi; hanya terisi setelah surat diterbitkan.
+  final String? qrToken;
 
   bool get isPending => status == 'PENDING';
 

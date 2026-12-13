@@ -18,6 +18,8 @@ class LetterRequestModel extends LetterRequest {
     super.blokRumah,
     super.noRumah,
     super.updatedAt,
+    super.hasOfficialPdf,
+    super.qrToken,
   });
 
   factory LetterRequestModel.fromJson(Map<String, dynamic> json) {
@@ -37,6 +39,8 @@ class LetterRequestModel extends LetterRequest {
       blokRumah: json['blokRumah']?.toString(),
       noRumah: json['noRumah']?.toString(),
       updatedAt: DateTime.tryParse((json['updatedAt'] ?? '').toString()),
+      hasOfficialPdf: json['hasOfficialPdf'] == true,
+      qrToken: json['qrToken']?.toString(),
     );
   }
 }

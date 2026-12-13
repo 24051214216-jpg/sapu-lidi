@@ -1680,33 +1680,6 @@ class _AspirasiPageState extends State<AspirasiPage> {
                   onPressed: () => _shareAspirasi(item.judul),
                   icon: const Icon(Icons.share_rounded, size: 17),
                 ),
-                if (item.isDone)
-                  TextButton.icon(
-                    onPressed: () {
-                      _showMessage(
-                        'Laporan pertanggungjawaban realisasi belum tersedia pada demo.',
-                      );
-                    },
-                    icon: const Icon(Icons.visibility_rounded, size: 13),
-                    label: Text(
-                      'Laporan RT',
-                      style: GoogleFonts.inter(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: _text,
-                      backgroundColor: const Color(0xFFF0F2F1),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ],

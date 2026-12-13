@@ -17,13 +17,13 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Bagian | Status |
 |---|---|
 | Autentikasi (registrasi, OTP email, login, reset password, profil) | Berjalan end-to-end |
-| Dashboard profil warga (`GET /auth/me`) | Berjalan |
-| Keuangan read-only (kas RT, tagihan, riwayat pembayaran) | Berjalan end-to-end |
+| Dashboard profil warga (`GET /auth/me`, ubah nama `PATCH /auth/me`) | Berjalan |
+| Keuangan (kas RT, tagihan, riwayat, unggah bukti, verifikasi pengurus, PDF kas) | Berjalan end-to-end |
 | Buku tamu (lapor, daftar/riwayat, tandai selesai) | Berjalan end-to-end |
-| E-Surat (ajukan, riwayat, status, verifikasi Ketua RT) | Berjalan end-to-end |
+| E-Surat (ajukan, riwayat, status, PDF resmi + QR setelah disetujui, bukti pengajuan PDF) | Berjalan end-to-end |
 | Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
 | Platform Flutter Web & Android | Tersedia |
-| Keuangan tulis (unggah bukti transfer, verifikasi bendahara) | Belum |
+| Kontak darurat SOS dari data pengurus server | Berjalan |
 | Aspirasi (pengajuan, dukungan, komentar, status oleh Ketua RT) | Berjalan end-to-end |
 | Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
@@ -119,7 +119,14 @@ Base URL: `/api/v1`.
 | POST | `/auth/otp/verify` | - | Verifikasi OTP; registrasi mengembalikan sesi |
 | POST | `/auth/password/reset` | - | Reset password dengan reset token |
 | GET | `/auth/me` | Bearer | Profil warga yang sedang login |
+| PATCH | `/auth/me` | Bearer | Mengubah nama tampilan profil |
 | GET | `/finance/summary` | Bearer | Kas RT, tagihan, dan riwayat pembayaran |
+| POST | `/finance/payments` | Bearer (WARGA) | Mengajukan pembayaran dengan bukti transfer (multipart) |
+| GET | `/finance/payments/pending` | Bearer (KETUA_RT/KOORDINATOR) | Antrean verifikasi pembayaran |
+| GET | `/finance/payments/{id}/proof` | Bearer | Berkas bukti transfer (pemilik/pengurus) |
+| PATCH | `/finance/payments/{id}/verify` | Bearer (KETUA_RT/KOORDINATOR) | Menerima/menolak pembayaran |
+| GET | `/finance/cash-report.pdf` | Bearer | PDF laporan kas dari data server |
+| GET | `/finance/contacts` | Bearer | Kontak pengurus keuangan dari data pengguna |
 | GET | `/guests` | Bearer | Daftar/riwayat laporan tamu sesuai peran |
 | POST | `/guests` | Bearer | Warga melaporkan kunjungan tamu |
 | PATCH | `/guests/{id}/checkout` | Bearer | Menandai tamu selesai menginap |
@@ -127,13 +134,17 @@ Base URL: `/api/v1`.
 | GET | `/letters` | Bearer | Riwayat pengajuan surat sesuai peran |
 | POST | `/letters` | Bearer (WARGA) | Mengajukan surat baru |
 | GET | `/letters/{id}` | Bearer | Detail pengajuan surat |
-| PATCH | `/letters/{id}/status` | Bearer (KETUA_RT) | Mengubah status pengajuan |
+| PATCH | `/letters/{id}/status` | Bearer (KETUA_RT) | Mengubah status pengajuan (SELESAI menerbitkan PDF+QR) |
+| GET | `/letters/{id}/pdf` | Bearer | PDF surat resmi + QR (setelah disetujui) |
+| GET | `/letters/{id}/receipt.pdf` | Bearer | PDF bukti pengajuan |
+| GET | `/letters/verify/{token}` | Bearer | Verifikasi surat dari token QR |
 | GET | `/inventory/assets` | Bearer | Katalog aset dan ketersediaan |
 | GET | `/inventory/assets/{id}` | Bearer | Detail satu aset |
 | GET | `/loans` | Bearer | Riwayat peminjaman sesuai peran |
 | POST | `/loans` | Bearer (WARGA) | Mengajukan peminjaman aset |
 | PATCH | `/loans/{id}/status` | Bearer (KETUA_RT) | Memproses persetujuan/pengembalian |
 | GET | `/emergencies` | Bearer | Laporan SOS sesuai peran |
+| GET | `/emergencies/contacts` | Bearer | Kontak darurat pengurus dari data server |
 | POST | `/emergencies` | Bearer (WARGA) | Mengirim laporan SOS (rate limit 5/menit/IP) |
 | PATCH | `/emergencies/{id}/status` | Bearer (KETUA_RT/PETUGAS_KEAMANAN) | Memproses/menyelesaikan laporan SOS |
 | GET | `/events` | Bearer | Daftar kegiatan agenda (filter status/`attendanceOpen`) |

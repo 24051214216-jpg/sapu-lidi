@@ -8,6 +8,7 @@ import {
   verifyOtpController,
   resetPasswordController,
   me,
+  updateMe,
 } from '../../controllers/auth.controller.js';
 
 import {
@@ -40,5 +41,8 @@ router.post('/password/reset', passwordResetLimiter, resetPasswordController);
 
 // Mendapatkan profil pengguna yang sedang login
 router.get('/me', authenticateToken, me);
+
+// Mengubah nama tampilan pengguna yang sedang login
+router.patch('/me', authenticateToken, updateMe);
 
 export default router;

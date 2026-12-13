@@ -1,18 +1,35 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../../../core/network/dio_client.dart';
 import '../../data/datasources/finance_remote_datasource.dart';
 import '../../data/models/finance_summary_model.dart';
 
+/// Pengambil gambar bukti transfer; dapat diganti saat pengujian.
+typedef BuktiPicker = Future<({Uint8List bytes, String filename})?> Function(
+    ImageSource);
+
 class FinancePage extends StatefulWidget {
   const FinancePage({
     super.key,
     required this.user,
+    this.dataSource,
+    this.buktiPicker,
   });
 
   final Map<String, dynamic> user;
+
+  /// Dapat diisi saat pengujian agar halaman tidak memanggil jaringan.
+  final FinanceRemoteDataSource? dataSource;
+
+  /// Dapat diisi saat pengujian untuk mengganti pemilih gambar.
+  final BuktiPicker? buktiPicker;
 
   @override
   State<FinancePage> createState() => _FinancePageState();
@@ -33,13 +50,25 @@ class _FinancePageState extends State<FinancePage> {
   bool _isLoading = true;
   String? _errorMessage;
 
+  List<PendingPayment> _pendingPayments = const [];
+  bool _loadingPending = false;
+  bool _downloadingPdf = false;
+
   Map<String, dynamic> get user => widget.user;
+
+  String get _role => _userValue('role').isEmpty ? 'WARGA' : _userValue('role');
+
+  bool get _isVerifier => _role == 'KETUA_RT' || _role == 'KOORDINATOR';
 
   @override
   void initState() {
     super.initState();
-    _financeDataSource = FinanceRemoteDataSource(DioClient.create());
+    _financeDataSource =
+        widget.dataSource ?? FinanceRemoteDataSource(DioClient.create());
     _loadSummary();
+    if (_isVerifier) {
+      _loadPendingPayments();
+    }
   }
 
   Future<void> _loadSummary() async {
@@ -161,11 +190,483 @@ class _FinancePageState extends State<FinancePage> {
     return 'GOTONG ROYONG ${parts.join(' / ')}';
   }
 
-  void _showUnavailableDialog(
-    BuildContext context, {
-    required String title,
-    required String message,
-  }) {
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message, style: GoogleFonts.inter(fontSize: 12)),
+          backgroundColor: _green,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+  }
+
+  String _errorText(Object error) {
+    if (error is DioException) {
+      return _messageFromDioError(error);
+    }
+
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    if (message.isNotEmpty && message != 'Exception') return message;
+
+    return 'Permintaan belum dapat diproses. Silakan coba lagi.';
+  }
+
+  Future<void> _loadPendingPayments() async {
+    if (!_isVerifier) return;
+
+    setState(() => _loadingPending = true);
+
+    try {
+      final pending = await _financeDataSource.getPendingPayments();
+
+      if (!mounted) return;
+
+      setState(() {
+        _pendingPayments = pending;
+        _loadingPending = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _pendingPayments = const [];
+        _loadingPending = false;
+      });
+    }
+  }
+
+  Future<({Uint8List bytes, String filename})?> _pickBukti(
+    ImageSource source,
+  ) async {
+    if (widget.buktiPicker != null) {
+      return widget.buktiPicker!(source);
+    }
+
+    final image = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+
+    if (image == null) return null;
+
+    return (bytes: await image.readAsBytes(), filename: image.name);
+  }
+
+  void _openUploadSheet(InvoiceSummary invoice) {
+    Uint8List? buktiBytes;
+    String? buktiFilename;
+    var submitting = false;
+    String? sheetError;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Upload Bukti Transfer',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: _text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tagihan ${invoice.periode} • ${_formatRupiah(invoice.totalTagihan)}',
+                    style: GoogleFonts.inter(fontSize: 11, color: _muted),
+                  ),
+                  const SizedBox(height: 14),
+                  if (buktiBytes == null) ...[
+                    Text(
+                      'Pilih foto bukti transfer dari galeri atau kamera. '
+                      'Pembayaran harus sebesar total tagihan.',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        height: 1.5,
+                        color: _muted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: submitting
+                                ? null
+                                : () async {
+                                    final picked = await _pickBukti(
+                                      ImageSource.gallery,
+                                    );
+                                    if (!mounted || picked == null) return;
+                                    setSheetState(() {
+                                      buktiBytes = picked.bytes;
+                                      buktiFilename = picked.filename;
+                                      sheetError = null;
+                                    });
+                                  },
+                            icon: const Icon(Icons.photo_library_rounded),
+                            label: const Text('Galeri'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: submitting
+                                ? null
+                                : () async {
+                                    final picked = await _pickBukti(
+                                      ImageSource.camera,
+                                    );
+                                    if (!mounted || picked == null) return;
+                                    setSheetState(() {
+                                      buktiBytes = picked.bytes;
+                                      buktiFilename = picked.filename;
+                                      sheetError = null;
+                                    });
+                                  },
+                            icon: const Icon(Icons.photo_camera_rounded),
+                            label: const Text('Kamera'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.memory(
+                        buktiBytes!,
+                        height: 190,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      buktiFilename ?? 'Bukti transfer',
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        color: _muted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    TextButton.icon(
+                      onPressed: submitting
+                          ? null
+                          : () => setSheetState(() {
+                                buktiBytes = null;
+                                buktiFilename = null;
+                              }),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                      label: const Text('Ganti gambar'),
+                    ),
+                  ],
+                  if (sheetError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      sheetError!,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: const Color(0xFFB42318),
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: (buktiBytes == null || submitting)
+                          ? null
+                          : () async {
+                              setSheetState(() {
+                                submitting = true;
+                                sheetError = null;
+                              });
+
+                              try {
+                                await _financeDataSource.submitPayment(
+                                  invoiceId: invoice.id,
+                                  jumlah: invoice.totalTagihan,
+                                  buktiBytes: buktiBytes!,
+                                  buktiFilename:
+                                      buktiFilename ?? 'bukti-transfer.jpg',
+                                );
+
+                                if (!mounted) return;
+                                if (!sheetContext.mounted) return;
+
+                                Navigator.pop(sheetContext);
+                                _showMessage(
+                                  'Pembayaran berhasil diajukan. '
+                                  'Status tagihan menunggu verifikasi pengurus.',
+                                );
+                                await _loadSummary();
+                              } catch (error) {
+                                if (!mounted) return;
+                                setSheetState(() {
+                                  submitting = false;
+                                  sheetError = _errorText(error);
+                                });
+                              }
+                            },
+                      icon: submitting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded, size: 17),
+                      label: Text(
+                        submitting ? 'Mengirim...' : 'Kirim Pembayaran',
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _green,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openInvoiceDetail(InvoiceSummary invoice) {
+    final relatedPayments = (_summary?.pembayaran ?? const <PaymentSummary>[])
+        .where((payment) => payment.invoiceId == invoice.id)
+        .toList(growable: false);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Detail Tagihan',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: _text,
+                      ),
+                    ),
+                  ),
+                  _statusChip(
+                    label: invoice.statusLabel,
+                    color: _invoiceChipColor(invoice.status),
+                    textColor: _invoiceChipTextColor(invoice.status),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _detailLine('Periode', invoice.periode),
+              _detailLine(
+                'Total tagihan',
+                _formatRupiah(invoice.totalTagihan),
+              ),
+              _detailLine('Status', invoice.statusLabel),
+              if (relatedPayments.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Pembayaran terkait',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: _text,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final payment in relatedPayments)
+                  Text(
+                    '${_formatRupiah(payment.jumlah)} • ${payment.statusLabel}',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: _muted,
+                    ),
+                  ),
+              ],
+              if (invoice.status == 'BELUM_BAYAR') ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _openUploadSheet(invoice);
+                    },
+                    icon: const Icon(Icons.upload_file_rounded, size: 17),
+                    label: const Text('Bayar Tagihan Ini'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _green,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _detailLine(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: GoogleFonts.inter(fontSize: 11, color: _muted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: _text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _downloadCashPdf() async {
+    if (_downloadingPdf) return;
+
+    setState(() => _downloadingPdf = true);
+
+    try {
+      final bytes = await _financeDataSource.downloadCashReportPdf();
+
+      if (!mounted) return;
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              bytes,
+              name: 'laporan-kas-sapulidi.pdf',
+              mimeType: 'application/pdf',
+            ),
+          ],
+          subject: 'Laporan Kas SapuLidi',
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(_errorText(error));
+    } finally {
+      if (mounted) {
+        setState(() => _downloadingPdf = false);
+      }
+    }
+  }
+
+  Future<void> _launchContact(FinanceContact contact, String mode) async {
+    final digits = contact.noHp.replaceAll(RegExp(r'\D'), '');
+    final international =
+        digits.startsWith('0') ? '62${digits.substring(1)}' : digits;
+    final url =
+        mode == 'wa' ? 'https://wa.me/$international' : 'tel:${contact.noHp}';
+
+    try {
+      final launched = await launchUrlString(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        _showMessage(
+          'Tidak ada aplikasi yang dapat membuka kontak ini. '
+          'Nomor: ${contact.noHp}',
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage(
+        'Tidak dapat membuka kontak. Nomor ${contact.nama}: ${contact.noHp}',
+      );
+    }
+  }
+
+  Future<void> _showContacts() async {
+    List<FinanceContact> contacts;
+
+    try {
+      contacts = await _financeDataSource.getContacts();
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(_errorText(error));
+      return;
+    }
+
+    if (!mounted) return;
+
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -173,35 +674,430 @@ class _FinancePageState extends State<FinancePage> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          icon: const Icon(
-            Icons.info_outline_rounded,
-            color: _green,
-            size: 35,
+          title: Text(
+            'Kontak Pengurus Keuangan',
+            style: GoogleFonts.plusJakartaSans(
+              fontWeight: FontWeight.w800,
+              color: _text,
+            ),
+          ),
+          content: contacts.isEmpty
+              ? Text(
+                  'Kontak pengurus belum tersedia dari server.',
+                  style: GoogleFonts.inter(fontSize: 12, color: _muted),
+                )
+              : SizedBox(
+                  width: double.maxFinite,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final contact in contacts)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(
+                            backgroundColor: _softGreen,
+                            child: Icon(
+                              Icons.person_rounded,
+                              color: _green,
+                              size: 18,
+                            ),
+                          ),
+                          title: Text(
+                            contact.nama,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: _text,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${contact.roleLabel} • ${contact.noHp}',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: _muted,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: _muted,
+                          ),
+                          onTap: () {
+                            Navigator.pop(dialogContext);
+                            _showContactActions(contact);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Tutup'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showContactActions(FinanceContact contact) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
-            title,
+            contact.nama,
             style: GoogleFonts.plusJakartaSans(
               fontWeight: FontWeight.w800,
               color: _text,
             ),
           ),
           content: Text(
-            message,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              height: 1.6,
-              color: _muted,
-            ),
+            '${contact.roleLabel}\n${contact.noHp}',
+            style: GoogleFonts.inter(fontSize: 12, color: _muted, height: 1.5),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Mengerti'),
+              child: const Text('Batal'),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _launchContact(contact, 'tel');
+              },
+              icon: const Icon(Icons.call_rounded, size: 16),
+              label: const Text('Telepon'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _launchContact(contact, 'wa');
+              },
+              icon: const Icon(Icons.chat_rounded, size: 16),
+              label: const Text('WhatsApp'),
+              style: FilledButton.styleFrom(backgroundColor: _green),
             ),
           ],
         );
       },
+    );
+  }
+
+  void _openPendingDetail(PendingPayment payment) {
+    var deciding = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.9,
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Verifikasi Pembayaran',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: _text,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _detailLine(
+                      'Pembayar',
+                      '${payment.namaPembayar ?? 'Warga'}'
+                          '${payment.blokRumah != null ? ' • Blok ${payment.blokRumah}' : ''}'
+                          '${payment.noRumah != null ? ' No. ${payment.noRumah}' : ''}',
+                    ),
+                    _detailLine('Periode', payment.periode),
+                    _detailLine('Jumlah', _formatRupiah(payment.jumlah)),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Bukti transfer',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: _text,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FutureBuilder<Uint8List>(
+                      future: _financeDataSource.getProofBytes(payment.id),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: _green,
+                              ),
+                            ),
+                          );
+                        }
+
+                        if (snapshot.hasError || snapshot.data == null) {
+                          return Text(
+                            'Bukti transfer belum dapat dimuat.',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: _muted,
+                            ),
+                          );
+                        }
+
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.memory(
+                            snapshot.data!,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: deciding
+                                ? null
+                                : () async {
+                                    setSheetState(() => deciding = true);
+                                    try {
+                                      await _financeDataSource.verifyPayment(
+                                        payment.id,
+                                        'DITOLAK',
+                                      );
+
+                                      if (!mounted) return;
+                                      if (!sheetContext.mounted) return;
+
+                                      Navigator.pop(sheetContext);
+                                      _showMessage(
+                                        'Pembayaran ditolak. Tagihan warga '
+                                        'kembali berstatus belum dibayar.',
+                                      );
+                                      await _loadSummary();
+                                      await _loadPendingPayments();
+                                    } catch (error) {
+                                      if (!mounted) return;
+                                      setSheetState(() => deciding = false);
+                                      _showMessage(_errorText(error));
+                                    }
+                                  },
+                            icon: const Icon(
+                              Icons.block_rounded,
+                              size: 16,
+                              color: Color(0xFFB42318),
+                            ),
+                            label: const Text(
+                              'Tolak',
+                              style: TextStyle(color: Color(0xFFB42318)),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(
+                                color: Color(0xFFB42318),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: deciding
+                                ? null
+                                : () async {
+                                    setSheetState(() => deciding = true);
+                                    try {
+                                      await _financeDataSource.verifyPayment(
+                                        payment.id,
+                                        'DITERIMA',
+                                      );
+
+                                      if (!mounted) return;
+                                      if (!sheetContext.mounted) return;
+
+                                      Navigator.pop(sheetContext);
+                                      _showMessage(
+                                        'Pembayaran diterima. Tagihan '
+                                        'warga lunas dan kas bertambah.',
+                                      );
+                                      await _loadSummary();
+                                      await _loadPendingPayments();
+                                    } catch (error) {
+                                      if (!mounted) return;
+                                      setSheetState(() => deciding = false);
+                                      _showMessage(_errorText(error));
+                                    }
+                                  },
+                            icon: deciding
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.check_rounded, size: 16),
+                            label: const Text('Terima'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _green,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPendingSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Verifikasi Pembayaran',
+                  style: _sectionTitle,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Muat ulang antrean',
+                onPressed: _loadingPending ? null : _loadPendingPayments,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: _cardDecoration(radius: 18),
+          child: _loadingPending
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 18),
+                  child: Center(
+                    child: CircularProgressIndicator(color: _green),
+                  ),
+                )
+              : _pendingPayments.isEmpty
+                  ? _emptyInformation(
+                      icon: Icons.verified_user_rounded,
+                      title: 'Tidak ada pembayaran menunggu',
+                      description: 'Pengajuan bukti transfer dari warga akan '
+                          'muncul di sini untuk diverifikasi.',
+                    )
+                  : Column(
+                      children: [
+                        for (final payment in _pendingPayments)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => _openPendingDetail(payment),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8F9FC),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _line),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.pending_actions_rounded,
+                                      color: Color(0xFF966000),
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            payment.namaPembayar ?? 'Warga',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: _text,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'Iuran ${payment.periode} • '
+                                            '${_formatRupiah(payment.jumlah)}',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 10,
+                                              color: _muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: _muted,
+                                      size: 18,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+        ),
+      ],
     );
   }
 
@@ -254,6 +1150,10 @@ class _FinancePageState extends State<FinancePage> {
               _buildBillCard(context),
               const SizedBox(height: 15),
               _buildCashTransparencyCard(context),
+              if (_isVerifier) ...[
+                const SizedBox(height: 17),
+                _buildPendingSection(),
+              ],
               const SizedBox(height: 17),
               _buildPaymentHistory(),
             ],
@@ -621,8 +1521,7 @@ class _FinancePageState extends State<FinancePage> {
             _emptyInformation(
               icon: Icons.receipt_long_outlined,
               title: 'Belum ada tagihan iuran',
-              description:
-                  'Tagihan akan muncul di sini setelah bendahara '
+              description: 'Tagihan akan muncul di sini setelah bendahara '
                   'menerbitkannya.',
             )
           else
@@ -725,13 +1624,29 @@ class _FinancePageState extends State<FinancePage> {
             height: 43,
             child: FilledButton.icon(
               onPressed: () {
-                _showUnavailableDialog(
-                  context,
-                  title: 'Unggah Bukti Transfer',
-                  message: 'Unggah bukti transfer belum tersedia pada versi ini. '
-                      'Untuk sementara, setorkan pembayaran langsung ke '
-                      'bendahara RT.',
-                );
+                final aktif = _summary?.tagihanAktif;
+
+                if (aktif == null) {
+                  _showMessage('Semua tagihan iuran sudah lunas.');
+                  return;
+                }
+
+                if (aktif.status == 'MENUNGGU_VERIFIKASI') {
+                  _showMessage(
+                    'Pembayaran ${aktif.periode} sedang menunggu '
+                    'verifikasi pengurus.',
+                  );
+                  return;
+                }
+
+                if (aktif.status != 'BELUM_BAYAR') {
+                  _showMessage(
+                    'Tagihan ${aktif.periode} berstatus ${aktif.statusLabel}.',
+                  );
+                  return;
+                }
+
+                _openUploadSheet(aktif);
               },
               style: FilledButton.styleFrom(
                 backgroundColor: _green,
@@ -898,15 +1813,7 @@ class _FinancePageState extends State<FinancePage> {
             width: double.infinity,
             height: 40,
             child: OutlinedButton.icon(
-              onPressed: () {
-                _showUnavailableDialog(
-                  context,
-                  title: 'Laporan Kas RT',
-                  message: 'Unduhan PDF laporan kas belum tersedia '
-                      'pada versi ini. Ringkasan kas tetap dapat dilihat '
-                      'langsung di halaman ini.',
-                );
-              },
+              onPressed: _downloadingPdf ? null : _downloadCashPdf,
               style: OutlinedButton.styleFrom(
                 foregroundColor: _green,
                 backgroundColor: const Color(0xFFF7F8FF),
@@ -920,7 +1827,9 @@ class _FinancePageState extends State<FinancePage> {
                 size: 17,
               ),
               label: Text(
-                'Unduh PDF Laporan Kas RT',
+                _downloadingPdf
+                    ? 'Menyiapkan PDF...'
+                    : 'Unduh PDF Laporan Kas RT',
                 style: GoogleFonts.inter(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -984,8 +1893,7 @@ class _FinancePageState extends State<FinancePage> {
   // ============================================================
 
   Widget _buildPaymentHistory() {
-    final pembayaran =
-        _summary?.pembayaran ?? const <PaymentSummary>[];
+    final pembayaran = _summary?.pembayaran ?? const <PaymentSummary>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1038,46 +1946,50 @@ class _FinancePageState extends State<FinancePage> {
   }
 
   Widget _invoiceRow(InvoiceSummary invoice) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FC),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _line),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.receipt_long_rounded,
-            size: 16,
-            color: _green,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              invoice.periode,
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _openInvoiceDetail(invoice),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8F9FC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _line),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.receipt_long_rounded,
+              size: 16,
+              color: _green,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                invoice.periode,
+                style: GoogleFonts.inter(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: _text,
+                ),
+              ),
+            ),
+            Text(
+              _formatRupiah(invoice.totalTagihan),
               style: GoogleFonts.inter(
                 fontSize: 10,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 color: _text,
               ),
             ),
-          ),
-          Text(
-            _formatRupiah(invoice.totalTagihan),
-            style: GoogleFonts.inter(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: _text,
+            const SizedBox(width: 8),
+            _statusChip(
+              label: invoice.statusLabel,
+              color: _invoiceChipColor(invoice.status),
+              textColor: _invoiceChipTextColor(invoice.status),
             ),
-          ),
-          const SizedBox(width: 8),
-          _statusChip(
-            label: invoice.statusLabel,
-            color: _invoiceChipColor(invoice.status),
-            textColor: _invoiceChipTextColor(invoice.status),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1208,15 +2120,7 @@ class _FinancePageState extends State<FinancePage> {
                 ),
                 const SizedBox(height: 11),
                 OutlinedButton.icon(
-                  onPressed: () {
-                    _showUnavailableDialog(
-                      context,
-                      title: 'Kontak Bendahara RT',
-                      message: 'Informasi kontak bendahara RT belum tersedia. '
-                          'Silakan hubungi pengurus RT secara langsung '
-                          'untuk sementara.',
-                    );
-                  },
+                  onPressed: _showContacts,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _text,
                     backgroundColor: Colors.white,

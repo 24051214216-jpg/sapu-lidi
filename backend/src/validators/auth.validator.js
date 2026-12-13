@@ -36,6 +36,14 @@ export const registerSchema = z.object({
     .max(72, 'Password maksimal 72 karakter.'),
 });
 
+/** Perubahan profil yang diizinkan: hanya nama tampilan. */
+export const updateProfileNameSchema = z.object({
+  nama: z.string()
+    .trim()
+    .min(3, 'Nama minimal 3 karakter.')
+    .max(100, 'Nama maksimal 100 karakter.'),
+});
+
 export const loginSchema = z.object({
   noHp: phoneSchema,
   password: z.string().min(1, 'Password wajib diisi.'),

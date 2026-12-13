@@ -139,6 +139,81 @@ class PaymentSummary {
   }
 }
 
+/// Pembayaran pada antrean verifikasi pengurus.
+class PendingPayment {
+  const PendingPayment({
+    required this.id,
+    required this.invoiceId,
+    required this.periode,
+    required this.jumlah,
+    required this.status,
+    required this.statusLabel,
+    this.namaPembayar,
+    this.blokRumah,
+    this.noRumah,
+    this.createdAt,
+  });
+
+  final String id;
+  final String invoiceId;
+  final String periode;
+  final double jumlah;
+  final String status;
+  final String statusLabel;
+  final String? namaPembayar;
+  final String? blokRumah;
+  final String? noRumah;
+  final DateTime? createdAt;
+
+  factory PendingPayment.fromJson(Map<String, dynamic> json) {
+    return PendingPayment(
+      id: (json['id'] ?? '').toString(),
+      invoiceId: (json['invoiceId'] ?? '').toString(),
+      periode: (json['periode'] ?? '').toString(),
+      jumlah: _toDouble(json['jumlah']),
+      status: (json['status'] ?? '').toString(),
+      statusLabel: (json['statusLabel'] ?? json['status'] ?? '').toString(),
+      namaPembayar: json['namaPembayar']?.toString(),
+      blokRumah: json['blokRumah']?.toString(),
+      noRumah: json['noRumah']?.toString(),
+      createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()),
+    );
+  }
+}
+
+/// Kontak pengurus dari data pengguna server.
+class FinanceContact {
+  const FinanceContact({
+    required this.id,
+    required this.nama,
+    required this.noHp,
+    required this.role,
+    required this.roleLabel,
+    this.blokRumah,
+    this.noRumah,
+  });
+
+  final String id;
+  final String nama;
+  final String noHp;
+  final String role;
+  final String roleLabel;
+  final String? blokRumah;
+  final String? noRumah;
+
+  factory FinanceContact.fromJson(Map<String, dynamic> json) {
+    return FinanceContact(
+      id: (json['id'] ?? '').toString(),
+      nama: (json['nama'] ?? '').toString(),
+      noHp: (json['noHp'] ?? '').toString(),
+      role: (json['role'] ?? '').toString(),
+      roleLabel: (json['roleLabel'] ?? json['role'] ?? '').toString(),
+      blokRumah: json['blokRumah']?.toString(),
+      noRumah: json['noRumah']?.toString(),
+    );
+  }
+}
+
 double _toDouble(Object? value) {
   if (value is num) return value.toDouble();
   if (value is String) return double.tryParse(value) ?? 0;

@@ -1,4 +1,5 @@
 import '../datasources/emergency_remote_datasource.dart';
+import '../../domain/entities/emergency_contact.dart';
 import '../../domain/entities/emergency_report.dart';
 import '../../domain/repositories/emergency_repository.dart';
 
@@ -10,6 +11,11 @@ class EmergencyRepositoryImpl implements EmergencyRepository {
   @override
   Future<List<EmergencyReport>> getEmergencies({String? status}) {
     return _remoteDataSource.getEmergencies(status: status);
+  }
+
+  @override
+  Future<List<EmergencyContact>> getContacts() {
+    return _remoteDataSource.getContacts();
   }
 
   @override

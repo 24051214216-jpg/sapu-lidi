@@ -4,11 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../../../core/network/dio_client.dart';
 import '../../data/datasources/device_location_datasource.dart';
 import '../../data/datasources/emergency_remote_datasource.dart';
 import '../../data/repositories/emergency_repository_impl.dart';
+import '../../domain/entities/emergency_contact.dart';
 import '../../domain/entities/emergency_coordinates.dart';
 import '../../domain/repositories/emergency_repository.dart';
 import '../../domain/usecases/submit_emergency_report.dart';
@@ -97,6 +99,10 @@ class _SosPageState extends State<SosPage> {
   String? _coordinateError;
   String? _locationSource;
 
+  List<EmergencyContact> _contacts = const [];
+  bool _loadingContacts = true;
+  String? _contactsError;
+
   String get _role => widget.user['role']?.toString() ?? 'WARGA';
 
   bool get _canSubmit => _role == 'WARGA';
@@ -115,6 +121,112 @@ class _SosPageState extends State<SosPage> {
         );
     _locationFetcher =
         widget.locationFetcher ?? DeviceLocationDataSource().getCurrentLocation;
+    _loadContacts();
+  }
+
+  Future<void> _loadContacts() async {
+    setState(() {
+      _loadingContacts = true;
+      _contactsError = null;
+    });
+
+    try {
+      final contacts = await _repository.getContacts();
+
+      if (!mounted) return;
+
+      setState(() {
+        _contacts = contacts;
+        _loadingContacts = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _contacts = const [];
+        _loadingContacts = false;
+        _contactsError = _errorMessage(error);
+      });
+    }
+  }
+
+  Future<void> _launchContact(EmergencyContact contact, String mode) async {
+    final digits = contact.noHp.replaceAll(RegExp(r'\D'), '');
+    final international =
+        digits.startsWith('0') ? '62${digits.substring(1)}' : digits;
+    final url =
+        mode == 'wa' ? 'https://wa.me/$international' : 'tel:${contact.noHp}';
+
+    try {
+      final launched = await launchUrlString(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        _showMessage(
+          'Tidak ada aplikasi yang dapat membuka kontak ini. '
+          'Nomor: ${contact.noHp}',
+          isError: true,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage(
+        'Tidak dapat membuka kontak. Nomor ${contact.nama}: ${contact.noHp}',
+        isError: true,
+      );
+    }
+  }
+
+  void _showContactActions(EmergencyContact contact) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Text(
+            contact.nama,
+            style: GoogleFonts.plusJakartaSans(
+              fontWeight: FontWeight.w800,
+              color: _text,
+            ),
+          ),
+          content: Text(
+            '${contact.roleLabel}\n${contact.noHp}',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: _muted,
+              height: 1.5,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _launchContact(contact, 'tel');
+              },
+              icon: const Icon(Icons.call_rounded, size: 16),
+              label: const Text('Telepon'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _launchContact(contact, 'wa');
+              },
+              icon: const Icon(Icons.chat_rounded, size: 16),
+              label: const Text('WhatsApp'),
+              style: FilledButton.styleFrom(backgroundColor: _red),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -517,48 +629,114 @@ class _SosPageState extends State<SosPage> {
     );
   }
 
-  Widget _contactTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: _green, size: 21),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: _text,
+  Widget _contactTile(EmergencyContact contact) {
+    final IconData icon = switch (contact.role) {
+      'PETUGAS_KEAMANAN' => Icons.security_rounded,
+      'KETUA_RT' => Icons.shield_rounded,
+      _ => Icons.groups_rounded,
+    };
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _showContactActions(contact),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: _green, size: 21),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    contact.nama,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: _text,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    color: _muted,
+                  const SizedBox(height: 3),
+                  Text(
+                    '${contact.roleLabel} • ${contact.noHp}',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      color: _muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            const Icon(Icons.chevron_right_rounded, color: _muted, size: 18),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _contactsSection() {
+    if (_loadingContacts) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 14),
+        child: Center(child: CircularProgressIndicator(color: _greenDark)),
+      );
+    }
+
+    if (_contactsError != null) {
+      return Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_off_rounded, color: _red, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _contactsError!,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: _muted,
+                  height: 1.5,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _loadContacts,
+              child: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_contacts.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _border),
+        ),
+        child: Text(
+          'Kontak pengurus darurat belum tersedia dari server.',
+          style: GoogleFonts.inter(fontSize: 11, color: _muted),
+        ),
+      );
+    }
+
+    return Column(
+      children: [for (final contact in _contacts) _contactTile(contact)],
     );
   }
 
@@ -961,29 +1139,11 @@ class _SosPageState extends State<SosPage> {
           _sectionTitle(
             'Kontak Penting Lingkungan',
             subtitle:
-                'Daftar kontak referensi. Tombol panggilan belum diaktifkan.',
+                'Pengurus lingkungan dari data server. Ketuk kontak untuk '
+                'menelepon atau chat WhatsApp.',
           ),
           const SizedBox(height: 11),
-          _contactTile(
-            icon: Icons.security_rounded,
-            title: 'Pos Kamling RT',
-            subtitle: 'Koordinator keamanan lingkungan',
-          ),
-          _contactTile(
-            icon: Icons.local_hospital_rounded,
-            title: 'Ambulans RW',
-            subtitle: 'Layanan bantuan medis lingkungan',
-          ),
-          _contactTile(
-            icon: Icons.local_police_rounded,
-            title: 'Bhabinkamtibmas',
-            subtitle: 'Petugas pembinaan keamanan masyarakat',
-          ),
-          _contactTile(
-            icon: Icons.local_fire_department_rounded,
-            title: 'Pos Pemadam Kebakaran',
-            subtitle: 'Layanan penanganan kebakaran',
-          ),
+          _contactsSection(),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(13),

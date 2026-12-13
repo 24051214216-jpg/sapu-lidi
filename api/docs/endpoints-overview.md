@@ -413,6 +413,57 @@ Aturan bisnis dan validasi:
   tertulis di halaman (100 dukungan), kini dihitung dari jumlah
   dukungan nyata dari server.
 
+## Keuangan — pembayaran, verifikasi, dan laporan kas
+
+Tanpa migration baru: tabel `Invoice`, `Payment`, dan `CashLedger`
+yang sudah ada dipakai apa adanya (`Payment.buktiTransfer` menyimpan
+nama berkas bukti di `backend/storage/payments/`, terverifikasi dari
+magic bytes JPEG/PNG/WebP, maks 5 MB).
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| POST | `/finance/payments` | multipart: `invoiceId`, `jumlah`, berkas `bukti` | Bearer (WARGA) | Pembayaran lunas atas tagihan; tagihan → `MENUNGGU_VERIFIKASI` |
+| GET | `/finance/payments/pending` | - | Bearer (KETUA_RT/KOORDINATOR) | Antrean verifikasi pengurus |
+| GET | `/finance/payments/{id}/proof` | - | Bearer | Berkas bukti untuk pemilik/pengurus |
+| PATCH | `/finance/payments/{id}/verify` | `status`: `DITERIMA`/`DITOLAK` | Bearer (KETUA_RT/KOORDINATOR) | Terima: tagihan `LUNAS` + mutasi kas `MASUK`; Tolak: pembayaran `DITOLAK`, tagihan kembali `BELUM_BAYAR` |
+| GET | `/finance/cash-report.pdf` | - | Bearer | PDF laporan kas dari data server (pdfkit) |
+| GET | `/finance/contacts` | - | Bearer | Kontak pengurus keuangan (Ketua RT/Koordinator) dari tabel User |
+
+Aturan:
+
+- Jumlah pembayaran harus sama dengan total tagihan; pembayaran
+  sebagian belum didukung agar status tagihan selalu jelas.
+- Tagihan yang sudah `MENUNGGU_VERIFIKASI` atau `LUNAS` tidak dapat
+  diajukan pembayaran baru (409).
+- Pembuatan pembayaran, perubahan status tagihan, keputusan
+  verifikasi, dan pencatatan kas berjalan dalam satu transaksi.
+- Tidak ada peran BENDAHARA khusus; Ketua RT dan Koordinator yang
+  memverifikasi (mengikuti pola pengelola berita).
+- Bukti transfer tidak disajikan sebagai berkas statis publik.
+
+## E-Surat — dokumen PDF resmi dan bukti pengajuan
+
+Tanpa migration baru: kolom `Letter.qrToken` dan `Letter.filePdf`
+yang sudah ada kini digunakan. PDF resmi dibuat server (pdfkit +
+qrcode) dan disimpan privat di `backend/storage/letters/`.
+
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| PATCH | `/letters/{id}/status` | Bearer (KETUA_RT) | Status `SELESAI` sekaligus menerbitkan PDF resmi + token QR |
+| GET | `/letters/{id}/pdf` | Bearer | PDF surat resmi + QR; 409 bila belum disetujui |
+| GET | `/letters/{id}/receipt.pdf` | Bearer | PDF bukti pengajuan untuk status apa pun |
+| GET | `/letters/verify/{token}` | Bearer | Ringkasan surat untuk verifikasi QR |
+
+`GET /letters` kini menyertakan `hasOfficialPdf` dan `qrToken`
+(hanya terisi setelah disetujui).
+
+## Profil dan kontak darurat
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| PATCH | `/auth/me` | `nama` (3–100 karakter) | Bearer | Hanya nama tampilan yang berubah |
+| GET | `/emergencies/contacts` | - | Bearer | Petugas keamanan, Ketua RT, Koordinator aktif dari tabel User |
+
 ## Health
 
 | Method | Path | Auth | Keterangan |

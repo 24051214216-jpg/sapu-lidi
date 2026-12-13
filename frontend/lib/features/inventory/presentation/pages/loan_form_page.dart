@@ -217,7 +217,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
       SnackBar(
         content: Text(
           message,
-          style: GoogleFonts.poppins(fontSize: 12),
+          style: GoogleFonts.inter(fontSize: 12),
         ),
         backgroundColor: isError ? Colors.red.shade700 : _green,
         behavior: SnackBarBehavior.floating,
@@ -319,7 +319,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                 Text(
                   'Pengajuan Berhasil Dikirim!',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: _textDark,
@@ -335,7 +335,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                   'Silakan pantau Riwayat Peminjaman untuk melihat '
                   'hasil verifikasi pengurus.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     height: 1.7,
                     color: _textMuted,
@@ -360,7 +360,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                     ),
                     child: Text(
                       'Kembali ke Katalog',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
@@ -381,7 +381,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
       children: [
         Text(
           title,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.plusJakartaSans(
             color: _textDark,
             fontSize: 14,
             fontWeight: FontWeight.w700,
@@ -391,7 +391,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
           const SizedBox(height: 3),
           Text(
             subtitle,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               color: _textMuted,
               fontSize: 11,
             ),
@@ -426,7 +426,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
             const SizedBox(height: 6),
             Text(
               value.toString(),
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: color,
@@ -436,7 +436,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 9,
                 color: _textMuted,
                 fontWeight: FontWeight.w500,
@@ -493,7 +493,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                       ),
                       child: Text(
                         item.kategori,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           color: _green,
                           fontSize: 9,
                           fontWeight: FontWeight.w600,
@@ -503,7 +503,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                     const SizedBox(height: 7),
                     Text(
                       item.namaAset,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.plusJakartaSans(
                         color: _textDark,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -522,7 +522,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                         Expanded(
                           child: Text(
                             item.kondisiLabel,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               color: _textMuted,
                               fontSize: 10,
                             ),
@@ -541,7 +541,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                         const SizedBox(width: 4),
                         Text(
                           'GRATIS',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.plusJakartaSans(
                             color: _green,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
@@ -600,7 +600,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                   Expanded(
                     child: Text(
                       'Stok barang sedang habis. Pengajuan belum dapat dilakukan.',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         color: Colors.red.shade700,
                         fontSize: 10,
                       ),
@@ -635,7 +635,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
             children: [
               Text(
                 'Jumlah pinjam',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   color: _textDark,
                   fontWeight: FontWeight.w500,
@@ -652,7 +652,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                 alignment: Alignment.center,
                 child: Text(
                   _quantity.toString(),
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: _textDark,
@@ -685,7 +685,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                   child: Text(
                     'Stok tersedia: ${widget.item.stokTersedia}. '
                     'Maksimal jumlah pengajuan ini: $_maxQuantity.',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       color: _green,
                       fontSize: 10,
                       height: 1.5,
@@ -774,7 +774,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                     'Pengambilan pukul 08.00 WIB dan '
                     'pengembalian pukul 18.00 WIB. '
                     'Maksimal peminjaman 3 hari.',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       color: _green,
                       fontSize: 10,
                       height: 1.5,
@@ -800,7 +800,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
       children: [
         Text(
           title,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: _textDark,
@@ -828,7 +828,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                 Expanded(
                   child: Text(
                     _formatDate(date),
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       color: _textDark,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -876,7 +876,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
               padding: const EdgeInsets.only(top: 10),
               child: RichText(
                 text: TextSpan(
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     color: _textMuted,
                     fontSize: 10,
                     height: 1.6,
@@ -943,7 +943,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
                   const SizedBox(width: 9),
                   Text(
                     _isAvailable ? 'Ajukan Peminjaman' : 'Stok Tidak Tersedia',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -972,7 +972,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
         ),
         title: Text(
           'Form Peminjaman',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.plusJakartaSans(
             color: _textDark,
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -987,7 +987,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
             children: [
               Text(
                 'Ajukan Peminjaman Inventaris',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.plusJakartaSans(
                   color: _textDark,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -997,7 +997,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
               Text(
                 'Lengkapi informasi berikut untuk mengajukan '
                 'peminjaman barang inventaris RT.',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   color: _textMuted,
                   fontSize: 11,
                   height: 1.6,
@@ -1017,7 +1017,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
               Center(
                 child: Text(
                   'Data peminjaman tersimpan di server SAPULIDI',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     color: _textMuted,
                     fontSize: 9,
                   ),

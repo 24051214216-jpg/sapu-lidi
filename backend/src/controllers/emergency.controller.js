@@ -1,5 +1,6 @@
 import {
   createSosRequest,
+  getEmergencyContacts,
   listSosRequests,
   updateSosRequestStatus,
 } from '../services/emergency.service.js';
@@ -37,6 +38,23 @@ function parseOrFail(schema, value) {
   }
 
   return { data: result.data };
+}
+
+/**
+ * GET /api/v1/emergencies/contacts
+ * Kontak darurat lingkungan dari data pengguna nyata.
+ */
+export async function contacts(req, res) {
+  try {
+    const data = await getEmergencyContacts();
+
+    return successResponse(res, {
+      message: 'Kontak darurat berhasil diambil.',
+      data,
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
 }
 
 /**

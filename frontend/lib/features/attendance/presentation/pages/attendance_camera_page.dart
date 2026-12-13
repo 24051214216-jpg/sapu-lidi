@@ -518,8 +518,14 @@ class _AttendanceCameraPageState extends State<AttendanceCameraPage> {
                       'dibuka melalui akun yang berwenang.',
                 ),
                 const SizedBox(height: 12),
+                // Rasio pratinjau mengikuti rasio kamera aktif agar
+                // bingkai yang dilihat pengguna sama dengan foto yang
+                // tersimpan (tanpa letterbox/crop yang membingungkan).
                 AspectRatio(
-                  aspectRatio: 4 / 3,
+                  aspectRatio: (_cameraController != null &&
+                          _cameraController!.value.isInitialized)
+                      ? _cameraController!.value.aspectRatio
+                      : 4 / 3,
                   child: Container(
                     width: double.infinity,
                     decoration: BoxDecoration(

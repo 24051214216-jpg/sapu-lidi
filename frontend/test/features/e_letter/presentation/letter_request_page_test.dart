@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:sapu_lidi/features/e_letter/data/datasources/letter_remote_datasource.dart';
 import 'package:sapu_lidi/features/e_letter/domain/entities/letter_request.dart';
 import 'package:sapu_lidi/features/e_letter/domain/entities/letter_type.dart';
 import 'package:sapu_lidi/features/e_letter/domain/repositories/e_letter_repository.dart';
@@ -21,6 +25,7 @@ LetterRequest _letter({
   String id = '91111111-1111-4111-8111-111111111102',
   String status = 'PENDING',
   String namaPemohon = 'Budi Santoso (Demo)',
+  bool hasOfficialPdf = false,
 }) {
   const labels = {
     'PENDING': 'Menunggu Verifikasi',
@@ -43,6 +48,7 @@ LetterRequest _letter({
     noHpPemohon: '081200000001',
     blokRumah: 'A',
     noRumah: '1',
+    hasOfficialPdf: hasOfficialPdf,
   );
 }
 
@@ -127,6 +133,13 @@ Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+void _useTallSurface(WidgetTester tester) {
+  tester.view.physicalSize = const Size(900, 3200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 }
 
 void main() {
@@ -286,6 +299,8 @@ void main() {
   });
 
   testWidgets('membuka detail pengajuan dari daftar', (tester) async {
+    _useTallSurface(tester);
+
     await tester.pumpWidget(
       _app(
         LetterHistoryPage(
@@ -304,4 +319,80 @@ void main() {
     expect(find.text('Untuk persyaratan administrasi sekolah anak.'),
         findsOneWidget);
   });
+
+  testWidgets('detail surat selesai menawarkan PDF resmi dan bukti', (
+    tester,
+  ) async {
+    _useTallSurface(tester);
+
+    final dataSource = _FakeLetterDataSource();
+
+    await tester.pumpWidget(
+      _app(
+        LetterDetailPage(
+          letter: _letter(status: 'SELESAI', hasOfficialPdf: true),
+          viewerRole: 'WARGA',
+          dataSource: dataSource,
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.text('Dokumen Surat'), findsOneWidget);
+    expect(find.text('Unduh Surat Resmi (PDF + QR)'), findsOneWidget);
+    expect(find.text('Unduh Bukti Pengajuan (PDF)'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Unduh Surat Resmi (PDF + QR)'));
+    await tester.tap(find.text('Unduh Surat Resmi (PDF + QR)'));
+    await _settle(tester);
+
+    expect(dataSource.officialDownloads, 1);
+  });
+
+  testWidgets('detail surat pending hanya menawarkan bukti pengajuan', (
+    tester,
+  ) async {
+    _useTallSurface(tester);
+
+    final dataSource = _FakeLetterDataSource();
+
+    await tester.pumpWidget(
+      _app(
+        LetterDetailPage(
+          letter: _letter(status: 'PENDING'),
+          viewerRole: 'WARGA',
+          dataSource: dataSource,
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.text('Unduh Surat Resmi (PDF + QR)'), findsNothing);
+    expect(find.text('Unduh Bukti Pengajuan (PDF)'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Unduh Bukti Pengajuan (PDF)'));
+    await tester.tap(find.text('Unduh Bukti Pengajuan (PDF)'));
+    await _settle(tester);
+
+    expect(dataSource.receiptDownloads, 1);
+  });
+}
+
+class _FakeLetterDataSource extends LetterRemoteDataSource {
+  _FakeLetterDataSource() : super(Dio(BaseOptions()));
+
+  int officialDownloads = 0;
+  int receiptDownloads = 0;
+
+  @override
+  Future<Uint8List> downloadOfficialPdf(String letterId) async {
+    officialDownloads += 1;
+    return Uint8List.fromList('%PDF-resmi'.codeUnits);
+  }
+
+  @override
+  Future<Uint8List> downloadReceiptPdf(String letterId) async {
+    receiptDownloads += 1;
+    return Uint8List.fromList('%PDF-bukti'.codeUnits);
+  }
 }

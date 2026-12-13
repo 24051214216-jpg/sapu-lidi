@@ -36,6 +36,9 @@ abstract final class ApiEndpoints {
 
   // Keuangan.
   static const String financeSummary = '/finance/summary';
+  static const String financePayments = '/finance/payments';
+  static const String financeContacts = '/finance/contacts';
+  static const String financeCashReport = '/finance/cash-report.pdf';
 
   // Buku tamu.
   static const String guests = '/guests';

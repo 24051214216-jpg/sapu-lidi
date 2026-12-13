@@ -148,7 +148,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
           Text(
             _error ?? 'Detail aset belum dapat dimuat.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.plusJakartaSans(
               color: _textDark,
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -158,7 +158,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
           Text(
             'Silakan coba lagi.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               color: _textMuted,
               fontSize: 11,
             ),
@@ -236,7 +236,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                   'Jumlah barang mengikuti stok tersedia. '
                   'Masa pinjam maksimal 3 hari. '
                   'Peminjaman bebas biaya untuk warga terdaftar.',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 10,
                     height: 1.5,
                     color: const Color(0xFF626B7C),
@@ -421,7 +421,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
             const SizedBox(height: 6),
             Text(
               value.toString(),
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: color,
@@ -431,7 +431,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 9,
                 color: _textMuted,
                 fontWeight: FontWeight.w500,
@@ -452,7 +452,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
             width: 110,
             child: Text(
               label,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 color: _textMuted,
                 fontSize: 10,
               ),
@@ -461,7 +461,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
           Expanded(
             child: Text(
               value,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 color: _textDark,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,

@@ -32,4 +32,32 @@ class AuthProfileRemoteDataSource {
 
     return Map<String, dynamic>.from(data);
   }
+
+  /// Mengubah nama tampilan pengguna yang sedang login.
+  Future<Map<String, dynamic>> updateName(String nama) async {
+    final response = await _dio.patch(
+      ApiEndpoints.currentUser,
+      data: {'nama': nama},
+    );
+
+    final body = response.data;
+
+    if (body is! Map) {
+      throw Exception('Format respons profil tidak valid.');
+    }
+
+    if (body['success'] != true) {
+      throw Exception(
+        body['message']?.toString() ?? 'Gagal memperbarui nama profil.',
+      );
+    }
+
+    final data = body['data'];
+
+    if (data is! Map) {
+      throw Exception('Data profil pengguna tidak ditemukan.');
+    }
+
+    return Map<String, dynamic>.from(data);
+  }
 }

@@ -140,6 +140,163 @@ class _MainShellPageState extends State<MainShellPage> {
   }
 
   // ============================================================
+  // UBAH NAMA PROFIL
+  // ============================================================
+
+  Future<void> _editName() async {
+    final controller = TextEditingController(
+      text: _user['nama']?.toString() ?? '',
+    );
+    var saving = false;
+    String? errorMessage;
+    String? savedNama;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                'Ubah Nama',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Nama yang tampil di profil dan aktivitasmu. '
+                    'Nomor HP, blok/nomor rumah, dan status akun tidak '
+                    'dapat diubah di sini.',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: _muted,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: 'Nama lengkap',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      errorMessage!,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: Colors.red.shade700,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      saving ? null : () => Navigator.pop(dialogContext, false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: _green),
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final nama = controller.text.trim();
+
+                          if (nama.length < 3) {
+                            setDialogState(
+                              () => errorMessage = 'Nama minimal 3 karakter.',
+                            );
+                            return;
+                          }
+
+                          setDialogState(() {
+                            saving = true;
+                            errorMessage = null;
+                          });
+
+                          try {
+                            final updated = await AuthProfileRemoteDataSource(
+                              DioClient.create(storage: _storage),
+                            ).updateName(nama);
+
+                            await _storage.saveUser(updated);
+                            savedNama = nama;
+
+                            if (!mounted) return;
+                            if (!dialogContext.mounted) return;
+
+                            Navigator.pop(dialogContext, true);
+                          } catch (error) {
+                            if (!mounted) return;
+
+                            setDialogState(() {
+                              saving = false;
+                              errorMessage = _profileErrorMessage(error);
+                            });
+                          }
+                        },
+                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (saved == true && mounted && savedNama != null) {
+      setState(() {
+        _user = {..._user, 'nama': savedNama};
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Nama profil berhasil diperbarui.',
+            style: GoogleFonts.inter(fontSize: 12),
+          ),
+          backgroundColor: _greenDark,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  String _profileErrorMessage(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      final serverMessage = data is Map ? data['message']?.toString() : null;
+
+      if (error.response?.statusCode == 401) {
+        return 'Sesi kamu sudah berakhir. Silakan login kembali.';
+      }
+
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
+    }
+
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    if (message.isNotEmpty && message != 'Exception') return message;
+
+    return 'Nama belum dapat diperbarui. Silakan coba lagi.';
+  }
+
+  // ============================================================
   // KEMBALI KE ONBOARDING
   // ============================================================
 
@@ -526,6 +683,19 @@ class _MainShellPageState extends State<MainShellPage> {
             emailVerified ? 'Terverifikasi' : 'Belum terverifikasi',
           ),
           const SizedBox(height: 22),
+          FilledButton.icon(
+            onPressed: _editName,
+            icon: const Icon(Icons.edit_rounded),
+            label: const Text('Ubah Nama'),
+            style: FilledButton.styleFrom(
+              backgroundColor: _green,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _logout,
             icon: const Icon(Icons.logout_rounded),

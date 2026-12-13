@@ -9,13 +9,13 @@ bukan rencana.
 | Fitur | Bukti | Status |
 |---|---|---|
 | Login nomor HP + password | Halaman login, `POST /auth/login` | Berjalan |
-| Profil warga dari database | `GET /auth/me`, nama/blok/rumah tampil di dashboard | Berjalan |
+| Profil warga dari database | `GET /auth/me`, `PATCH /auth/me` (ubah nama), nama/blok/rumah tampil di dashboard | Berjalan |
 | Sesi tersimpan | Tutup lalu buka aplikasi, langsung masuk dashboard | Berjalan |
-| Kas RT dan iuran | `GET /finance/summary`, kartu saldo, tagihan, riwayat | Berjalan |
+| Kas RT dan iuran | `GET /finance/summary`, kartu saldo, tagihan, riwayat, `POST /finance/payments` (bukti), verifikasi pengurus, `GET /finance/cash-report.pdf` | Berjalan |
 | Buku tamu | Form, `GET/POST /guests`, `PATCH /guests/{id}/checkout` | Berjalan |
-| E-Surat | Form, `GET /letters/types`, `GET/POST /letters`, `PATCH /letters/{id}/status` | Berjalan |
+| E-Surat | Form, `GET /letters/types`, `GET/POST /letters`, `PATCH /letters/{id}/status`, `GET /letters/{id}/pdf`, `GET /letters/{id}/receipt.pdf` | Berjalan |
 | Inventaris | Form, `GET /inventory/assets`, `GET /inventory/assets/{id}`, `GET/POST /loans`, `PATCH /loans/{id}/status` | Berjalan |
-| SOS | Form, `GET/POST /emergencies`, `PATCH /emergencies/{id}/status` | Berjalan |
+| SOS | Form, `GET/POST /emergencies`, `GET /emergencies/contacts`, `PATCH /emergencies/{id}/status` | Berjalan |
 | Agenda | `GET /events`, `GET /events/{id}` (read-only) | Berjalan |
 | Absensi | `GET/POST /attendances` (multipart), `GET /attendances/{id}/photo` | Berjalan |
 | Berita | `GET/POST /news`, `PUT/PATCH/DELETE /news/{id}` | Berjalan |

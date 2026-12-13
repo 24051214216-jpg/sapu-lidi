@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sapu_lidi/features/emergency/domain/entities/emergency_contact.dart';
 import 'package:sapu_lidi/features/emergency/domain/entities/emergency_coordinates.dart';
 import 'package:sapu_lidi/features/emergency/domain/entities/emergency_report.dart';
 import 'package:sapu_lidi/features/emergency/domain/repositories/emergency_repository.dart';
@@ -28,6 +29,26 @@ EmergencyReport _report({
 class _FakeEmergencyRepository implements EmergencyRepository {
   int submitCalls = 0;
   final List<EmergencyReport> reports = [];
+
+  @override
+  Future<List<EmergencyContact>> getContacts() async {
+    return const [
+      EmergencyContact(
+        id: 'petugas-1',
+        nama: 'Petugas Keamanan (Demo)',
+        noHp: '081200000011',
+        role: 'PETUGAS_KEAMANAN',
+        roleLabel: 'Petugas Keamanan',
+      ),
+      EmergencyContact(
+        id: 'ketua-1',
+        nama: 'Ketua RT (Demo)',
+        noHp: '081200000010',
+        role: 'KETUA_RT',
+        roleLabel: 'Ketua RT',
+      ),
+    ];
+  }
 
   @override
   Future<List<EmergencyReport>> getEmergencies({String? status}) async {
@@ -173,4 +194,25 @@ void main() {
       expect(find.text('MENUNGGU'), findsWidgets);
     },
   );
+
+  testWidgets('kontak pengurus dari server tampil dan dapat dibuka', (
+    tester,
+  ) async {
+    final repository = _FakeEmergencyRepository();
+
+    await _pumpPage(tester, repository, _fakeGps);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Petugas Keamanan (Demo)'), findsOneWidget);
+    expect(find.textContaining('081200000011'), findsWidgets);
+    expect(find.text('Pos Kamling RT'), findsNothing);
+
+    await tester.ensureVisible(find.text('Petugas Keamanan (Demo)'));
+    await tester.tap(find.text('Petugas Keamanan (Demo)'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Telepon'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsOneWidget);
+  });
 }

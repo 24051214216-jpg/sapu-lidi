@@ -1,9 +1,12 @@
 import {
   createLetterRequest,
   getLetter,
+  getLetterReceiptPdf,
+  getOfficialLetterPdf,
   listLetterTypes,
   listLetters,
   updateLetterStatus as updateLetterStatusService,
+  verifyLetterByToken,
 } from '../services/letter.service.js';
 import { successResponse } from '../utils/api_response.js';
 import {
@@ -162,6 +165,87 @@ export async function updateStatus(req, res) {
 
     return successResponse(res, {
       message: 'Status pengajuan surat berhasil diperbarui.',
+      data: { letter },
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+/**
+ * GET /api/v1/letters/:id/pdf
+ * PDF surat resmi (hanya setelah disetujui Ketua RT).
+ */
+export async function officialPdf(req, res) {
+  const id = parseOrFail(letterIdSchema, req.params.id);
+
+  if (id.error) {
+    return res.status(400).json({ success: false, message: id.error });
+  }
+
+  try {
+    const pdf = await getOfficialLetterPdf({
+      userId: req.user?.id,
+      role: req.user?.role,
+      letterId: id.data,
+    });
+
+    res.setHeader('Content-Disposition', `attachment; filename="${pdf.downloadName}"`);
+
+    return res.sendFile(pdf.absolutePath);
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+/**
+ * GET /api/v1/letters/:id/receipt.pdf
+ * PDF bukti pengajuan untuk status apa pun.
+ */
+export async function receiptPdf(req, res) {
+  const id = parseOrFail(letterIdSchema, req.params.id);
+
+  if (id.error) {
+    return res.status(400).json({ success: false, message: id.error });
+  }
+
+  try {
+    const receipt = await getLetterReceiptPdf({
+      userId: req.user?.id,
+      role: req.user?.role,
+      letterId: id.data,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${receipt.downloadName}"`,
+    );
+
+    return res.send(receipt.buffer);
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+/**
+ * GET /api/v1/letters/verify/:token
+ * Ringkasan surat untuk verifikasi QR Code pada PDF resmi.
+ */
+export async function verifyByToken(req, res) {
+  const token = String(req.params.token ?? '').trim();
+
+  if (!token) {
+    return res
+      .status(400)
+      .json({ success: false, message: 'Token QR wajib diisi.' });
+  }
+
+  try {
+    const letter = await verifyLetterByToken(token);
+
+    return successResponse(res, {
+      message: 'Surat berhasil diverifikasi.',
       data: { letter },
     });
   } catch (error) {

@@ -106,6 +106,120 @@ void main() {
     expect(summary.pembayaran, isEmpty);
   });
 
+  test('mengajukan pembayaran sebagai multipart dengan bukti', () async {
+    adapter.enqueue({
+      'success': true,
+      'message':
+          'Pembayaran berhasil diajukan dan menunggu verifikasi pengurus.',
+      'data': {
+        'payment': {
+          'id': 'payment-2',
+          'invoiceId': 'invoice-2',
+          'periode': 'Desember 2026',
+          'jumlah': 150000,
+          'status': 'PENDING',
+          'statusLabel': 'Menunggu verifikasi',
+          'createdAt': '2026-12-12T00:00:00.000Z',
+        },
+      },
+    });
+
+    final payment = await dataSource.submitPayment(
+      invoiceId: 'invoice-2',
+      jumlah: 150000,
+      buktiBytes: Uint8List.fromList([0xff, 0xd8, 0xff]),
+      buktiFilename: 'bukti.jpg',
+    );
+
+    final request = adapter.requests.single;
+    expect(request.path, '/finance/payments');
+    expect(request.method, 'POST');
+
+    final formData = request.data;
+    expect(formData, isA<FormData>());
+    final data = formData as FormData;
+    final fields = {for (final field in data.fields) field.key: field.value};
+    expect(fields['invoiceId'], 'invoice-2');
+    expect(fields['jumlah'], '150000');
+    expect(data.files.single.value.filename, 'bukti.jpg');
+
+    expect(payment.status, 'PENDING');
+  });
+
+  test('mengambil antrean verifikasi pengurus', () async {
+    adapter.enqueue({
+      'success': true,
+      'data': {
+        'payments': [
+          {
+            'id': 'payment-1',
+            'invoiceId': 'invoice-1',
+            'periode': 'November 2026',
+            'jumlah': 150000,
+            'status': 'PENDING',
+            'statusLabel': 'Menunggu verifikasi',
+            'namaPembayar': 'Budi Santoso (Demo)',
+            'blokRumah': 'A',
+            'noRumah': '1',
+          },
+        ],
+        'total': 1,
+      },
+    });
+
+    final pending = await dataSource.getPendingPayments();
+
+    expect(adapter.requests.single.path, '/finance/payments/pending');
+    expect(pending.single.namaPembayar, 'Budi Santoso (Demo)');
+  });
+
+  test('verifikasi pembayaran mengirim PATCH dengan keputusan', () async {
+    adapter.enqueue({
+      'success': true,
+      'data': {
+        'payment': {
+          'id': 'payment-1',
+          'invoiceId': 'invoice-1',
+          'periode': 'November 2026',
+          'jumlah': 150000,
+          'status': 'DITERIMA',
+          'statusLabel': 'Diterima',
+        },
+      },
+    });
+
+    final payment = await dataSource.verifyPayment('payment-1', 'DITERIMA');
+
+    final request = adapter.requests.single;
+    expect(request.path, '/finance/payments/payment-1/verify');
+    expect(request.method, 'PATCH');
+    expect(request.data, {'status': 'DITERIMA'});
+    expect(payment.status, 'DITERIMA');
+  });
+
+  test('mengambil kontak pengurus dari server', () async {
+    adapter.enqueue({
+      'success': true,
+      'data': {
+        'contacts': [
+          {
+            'id': 'ketua-1',
+            'nama': 'Ketua RT (Demo)',
+            'noHp': '081200000010',
+            'role': 'KETUA_RT',
+            'roleLabel': 'Ketua RT',
+          },
+        ],
+      },
+    });
+
+    final contacts = await dataSource.getContacts();
+
+    expect(adapter.requests.single.path, '/finance/contacts');
+    expect(contacts.single.nama, 'Ketua RT (Demo)');
+    expect(contacts.single.noHp, '081200000010');
+  });
+
   test('menampilkan pesan server jika permintaan ditolak', () async {
     adapter.enqueue({
       'success': false,

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/network/dio_client.dart';
 import '../../data/datasources/letter_remote_datasource.dart';
@@ -1060,8 +1061,9 @@ class _LetterRequestPageState extends State<LetterRequestPage> {
                 const SizedBox(height: 6),
                 Text(
                   'Pengajuan akan diperiksa oleh Ketua RT. Status dapat '
-                  'dipantau kapan saja di Riwayat Pengajuan. Penerbitan '
-                  'surat PDF dan QR Code belum tersedia pada tahap ini.',
+                  'dipantau kapan saja di Riwayat Pengajuan. Bukti '
+                  'pengajuan dalam PDF dapat diunduh dari detail; surat '
+                  'resmi PDF + QR diterbitkan setelah disetujui Ketua RT.',
                   style: GoogleFonts.inter(
                     color: _muted,
                     fontSize: 10,
@@ -1748,15 +1750,164 @@ class _LetterHistoryPageState extends State<LetterHistoryPage> {
   }
 }
 
-class LetterDetailPage extends StatelessWidget {
+class LetterDetailPage extends StatefulWidget {
   const LetterDetailPage({
     super.key,
     required this.letter,
     required this.viewerRole,
+    this.dataSource,
   });
 
   final LetterRequest letter;
   final String viewerRole;
+
+  /// Dapat diisi saat pengujian agar halaman tidak memanggil jaringan.
+  final LetterRemoteDataSource? dataSource;
+
+  @override
+  State<LetterDetailPage> createState() => _LetterDetailPageState();
+}
+
+class _LetterDetailPageState extends State<LetterDetailPage> {
+  late final LetterRemoteDataSource _dataSource;
+  String? _downloading;
+
+  LetterRequest get letter => widget.letter;
+
+  @override
+  void initState() {
+    super.initState();
+    _dataSource =
+        widget.dataSource ?? LetterRemoteDataSource(DioClient.create());
+  }
+
+  Future<void> _downloadPdf({required bool official}) async {
+    final kind = official ? 'resmi' : 'bukti';
+    if (_downloading != null) return;
+
+    setState(() => _downloading = kind);
+
+    try {
+      final bytes = official
+          ? await _dataSource.downloadOfficialPdf(letter.id)
+          : await _dataSource.downloadReceiptPdf(letter.id);
+
+      if (!mounted) return;
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              bytes,
+              name: official
+                  ? '${letter.kodePengajuan}.pdf'
+                  : 'bukti-${letter.kodePengajuan}.pdf',
+              mimeType: 'application/pdf',
+            ),
+          ],
+          subject: letter.jenisSurat,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errorMessage(error))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _downloading = null);
+      }
+    }
+  }
+
+  Widget _buildDocumentCard() {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Dokumen Surat',
+            style: GoogleFonts.plusJakartaSans(
+              color: _ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            letter.hasOfficialPdf
+                ? 'Surat resmi PDF + QR Code sudah diterbitkan dan dapat diunduh.'
+                : 'Surat resmi PDF + QR Code diterbitkan setelah pengajuan disetujui Ketua RT.',
+            style: GoogleFonts.inter(
+              color: _muted,
+              fontSize: 11,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (letter.hasOfficialPdf)
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _downloading == null
+                    ? () => _downloadPdf(official: true)
+                    : null,
+                icon: _downloading == 'resmi'
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                label: Text(
+                  _downloading == 'resmi'
+                      ? 'Mengunduh...'
+                      : 'Unduh Surat Resmi (PDF + QR)',
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _green,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+          if (letter.hasOfficialPdf) const SizedBox(height: 9),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _downloading == null
+                  ? () => _downloadPdf(official: false)
+                  : null,
+              icon: _downloading == 'bukti'
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_rounded, size: 18),
+              label: Text(
+                _downloading == 'bukti'
+                    ? 'Mengunduh...'
+                    : 'Unduh Bukti Pengajuan (PDF)',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _green,
+                side: const BorderSide(color: _green),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1822,6 +1973,8 @@ class LetterDetailPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 17),
+          _buildDocumentCard(),
+          const SizedBox(height: 17),
           Container(
             padding: const EdgeInsets.all(17),
             decoration: BoxDecoration(
@@ -1874,8 +2027,8 @@ class LetterDetailPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   'Status diperbarui oleh Ketua RT melalui server SapuLidi. '
-                  'Penerbitan surat PDF dan QR Code belum tersedia pada '
-                  'tahap ini.',
+                  'Surat resmi PDF + QR Code dapat diunduh dari kartu '
+                  'Dokumen Surat setelah pengajuan disetujui.',
                   style: GoogleFonts.inter(
                     color: _muted,
                     fontSize: 10,

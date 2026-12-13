@@ -5,6 +5,7 @@ import {
   otpRequestSchema,
   otpVerifySchema,
   resetPasswordSchema,
+  updateProfileNameSchema,
 } from '../validators/auth.validator.js';
 
 import {
@@ -14,6 +15,7 @@ import {
   verifyOtp,
   resetPassword,
   getCurrentUser,
+  updateCurrentUserName,
 } from '../services/auth.service.js';
 
 function validate(schema, data) {
@@ -127,6 +129,25 @@ export async function me(req, res) {
 
     return res.status(200).json({
       success: true,
+      data: user,
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+/**
+ * PATCH /api/v1/auth/me
+ * Mengubah nama tampilan pengguna yang sedang login.
+ */
+export async function updateMe(req, res) {
+  try {
+    const { nama } = validate(updateProfileNameSchema, req.body);
+    const user = await updateCurrentUserName(req.user.id, nama);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Nama profil berhasil diperbarui.',
       data: user,
     });
   } catch (error) {

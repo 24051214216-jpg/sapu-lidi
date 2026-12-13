@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../domain/entities/emergency_contact.dart';
 import '../../domain/entities/emergency_report.dart';
+import '../models/emergency_contact_model.dart';
 import '../models/emergency_report_model.dart';
 
 class EmergencyRemoteDataSource {
@@ -84,6 +86,27 @@ class EmergencyRemoteDataSource {
     return EmergencyReportModel.fromJson(
       Map<String, dynamic>.from(sosRequest),
     );
+  }
+
+  /// Kontak darurat lingkungan dari data pengguna server.
+  Future<List<EmergencyContact>> getContacts() async {
+    final response = await _dio.get('${ApiEndpoints.emergencies}/contacts');
+
+    final data = _readData(response.data);
+    final contacts = data['contacts'];
+
+    if (contacts is! List) {
+      throw const FormatException('Daftar kontak darurat tidak ditemukan.');
+    }
+
+    return contacts
+        .whereType<Map>()
+        .map(
+          (item) => EmergencyContactModel.fromJson(
+            Map<String, dynamic>.from(item),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Map<String, dynamic> _readData(Object? body) {

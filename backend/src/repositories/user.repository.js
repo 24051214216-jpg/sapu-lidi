@@ -127,3 +127,18 @@ export async function updateUserPassword(id, password, client = pool) {
   );
   return result.rowCount > 0;
 }
+
+/** Mengubah nama tampilan pengguna; bidang lain tidak ikut berubah. */
+export async function updateUserName(id, nama, client = pool) {
+  const result = await client.query(
+    `UPDATE public."User"
+     SET nama = $1,
+         "updatedAt" = CURRENT_TIMESTAMP
+     WHERE id = $2
+       AND "deletedAt" IS NULL
+     RETURNING ${USER_COLUMNS}`,
+    [nama, id],
+  );
+
+  return result.rows[0] || null;
+}

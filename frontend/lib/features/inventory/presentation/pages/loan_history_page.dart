@@ -125,7 +125,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
           ),
           title: Text(
             'Konfirmasi',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -134,7 +134,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
             'Yakin ingin $label permohonan '
             '${loan.assetNama ?? 'aset'} sejumlah '
             '${loan.jumlahPinjam}?',
-            style: GoogleFonts.poppins(fontSize: 12, height: 1.6),
+            style: GoogleFonts.inter(fontSize: 12, height: 1.6),
           ),
           actions: [
             TextButton(
@@ -184,7 +184,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
       SnackBar(
         content: Text(
           message,
-          style: GoogleFonts.poppins(fontSize: 12),
+          style: GoogleFonts.inter(fontSize: 12),
         ),
         backgroundColor: isError ? Colors.red.shade700 : _green,
         behavior: SnackBarBehavior.floating,
@@ -259,7 +259,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
         ),
         title: Text(
           widget.title,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.plusJakartaSans(
             color: _textDark,
             fontSize: 15,
             fontWeight: FontWeight.w700,
@@ -293,7 +293,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
           Center(
             child: Text(
               'Memuat data peminjaman...',
-              style: GoogleFonts.poppins(fontSize: 11, color: _textMuted),
+              style: GoogleFonts.inter(fontSize: 11, color: _textMuted),
             ),
           ),
         ],
@@ -310,7 +310,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
           Text(
             'Peminjaman belum dapat dimuat',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.plusJakartaSans(
               color: _textDark,
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -320,7 +320,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
           Text(
             _error ?? 'Silakan coba lagi.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               color: _textMuted,
               fontSize: 11,
               height: 1.6,
@@ -362,7 +362,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
                 ? 'Belum Ada Permohonan'
                 : 'Belum Ada Peminjaman',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.plusJakartaSans(
               color: _textDark,
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -374,7 +374,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
                 ? 'Permohonan peminjaman warga akan muncul di sini.'
                 : 'Ajukan peminjaman barang dari katalog inventaris.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               color: _textMuted,
               fontSize: 11,
               height: 1.6,
@@ -397,7 +397,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
             ),
             child: Text(
               _error!,
-              style: GoogleFonts.poppins(fontSize: 10, color: _orange),
+              style: GoogleFonts.inter(fontSize: 10, color: _orange),
             ),
           ),
         ],
@@ -426,7 +426,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
               Expanded(
                 child: Text(
                   loan.assetNama ?? 'Aset inventaris',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.plusJakartaSans(
                     color: _textDark,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -445,7 +445,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
                 ),
                 child: Text(
                   loan.statusLabel,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.plusJakartaSans(
                     color: statusColor,
                     fontSize: 8,
                     fontWeight: FontWeight.w700,
@@ -456,11 +456,11 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            '${loan.jumlahPinjam} unit • '
+            '${loan.jumlahPinjam} unit â€¢ '
             '${_formatDate(loan.tanggalMulai)} - '
             '${_formatDate(loan.tanggalSelesai)} '
             '(${loan.durasi} hari)',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               color: _textMuted,
               fontSize: 10,
               height: 1.5,
@@ -470,7 +470,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
             const SizedBox(height: 2),
             Text(
               loan.assetKategori!,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 color: _textMuted,
                 fontSize: 9,
               ),
@@ -488,8 +488,8 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    '${loan.namaPemohon} • ${loan.alamatPemohon}',
-                    style: GoogleFonts.poppins(
+                    '${loan.namaPemohon} â€¢ ${loan.alamatPemohon}',
+                    style: GoogleFonts.inter(
                       color: _textDark,
                       fontSize: 10,
                     ),
@@ -509,7 +509,7 @@ class _LoanHistoryPageState extends State<LoanHistoryPage> {
                   const SizedBox(width: 5),
                   Text(
                     loan.noHpPemohon!,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       color: _textMuted,
                       fontSize: 10,
                     ),

@@ -6,6 +6,7 @@ import {
   otpRequestSchema,
   otpVerifySchema,
   registerSchema,
+  updateProfileNameSchema,
 } from '../../../src/validators/auth.validator.js';
 
 const validRegistration = {
@@ -80,4 +81,21 @@ test('verifikasi OTP login dengan challengeId tidak lagi diterima', () => {
     challengeId: '4c686522-04a1-4063-9bbd-003f64ba6fc1',
     otp: '123456',
   }).success, false);
+});
+
+test('updateProfileNameSchema memangkas dan memvalidasi nama', () => {
+  const parsed = updateProfileNameSchema.safeParse({
+    nama: '  Budi Santoso  ',
+  });
+
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.data.nama, 'Budi Santoso');
+  assert.equal(
+    updateProfileNameSchema.safeParse({ nama: 'Bu' }).success,
+    false,
+  );
+  assert.equal(
+    updateProfileNameSchema.safeParse({ nama: 'x'.repeat(101) }).success,
+    false,
+  );
 });
