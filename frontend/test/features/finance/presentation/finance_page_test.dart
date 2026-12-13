@@ -29,17 +29,19 @@ class _FakeFinanceDataSource extends FinanceRemoteDataSource {
     statusLabel: 'Belum dibayar',
   );
 
+  InvoiceSummary invoice = _invoice;
+
   @override
   Future<FinanceSummary> getSummary() async {
-    return const FinanceSummary(
-      kas: CashSummary(
+    return FinanceSummary(
+      kas: const CashSummary(
         saldo: 6905000,
         totalMasuk: 8250000,
         totalKeluar: 1345000,
       ),
-      tagihanAktif: _invoice,
-      tagihan: [_invoice],
-      pembayaran: [],
+      tagihanAktif: invoice,
+      tagihan: [invoice],
+      pembayaran: const [],
     );
   }
 
@@ -167,6 +169,130 @@ void main() {
     expect(find.textContaining('berhasil diajukan'), findsWidgets);
   });
 
+  testWidgets('detail tagihan warga menampilkan QRIS simulasi tanpa transaksi',
+      (
+    tester,
+  ) async {
+    final dataSource = _FakeFinanceDataSource()
+      ..invoice = const InvoiceSummary(
+        id: '31111111-1111-4111-8111-111111111103',
+        bulan: 12,
+        tahun: 2026,
+        periode: 'Desember 2026',
+        totalTagihan: 275000,
+        status: 'BELUM_BAYAR',
+        statusLabel: 'Belum dibayar',
+      );
+
+    await _pumpPage(
+      tester,
+      dataSource: dataSource,
+      user: const {'id': 'user-1', 'role': 'WARGA', 'nama': 'Budi'},
+    );
+
+    await tester.ensureVisible(find.text('Desember 2026').last);
+    await tester.tap(find.text('Desember 2026').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final qrisSection = find.byKey(const Key('demo-qris-section'));
+
+    expect(find.text('Detail Tagihan'), findsOneWidget);
+    expect(qrisSection, findsOneWidget);
+    expect(
+      find.descendant(
+        of: qrisSection,
+        matching: find.text('Pembayaran melalui QRIS'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: qrisSection,
+        matching: find.text('RT 04 / RW 07 Sukamaju (Demo)'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: qrisSection,
+        matching: find.text('Metode pembayaran: QRIS (Simulasi)'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: qrisSection,
+        matching: find.text(
+          'QRIS DEMO — TIDAK DAPAT DIGUNAKAN UNTUK TRANSAKSI NYATA',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: qrisSection,
+        matching: find.text('Nominal tagihan'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: qrisSection,
+        matching: find.text('Rp 275.000'),
+      ),
+      findsOneWidget,
+    );
+
+    final qrisImage = find.descendant(
+      of: qrisSection,
+      matching: find.byType(Image),
+    );
+    expect(qrisImage, findsOneWidget);
+
+    final image = tester.widget<Image>(qrisImage);
+    expect(image.image, isA<AssetImage>());
+    expect(
+      (image.image as AssetImage).keyName,
+      'assets/images/qris_simulasi_demo.png',
+    );
+
+    expect(
+      find.descendant(of: qrisSection, matching: find.byType(FilledButton)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: qrisSection, matching: find.byType(ElevatedButton)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: qrisSection, matching: find.byType(OutlinedButton)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: qrisSection, matching: find.byType(TextButton)),
+      findsNothing,
+    );
+    expect(find.text('Bayar Sekarang'), findsNothing);
+
+    // QRIS hanya ilustrasi: tidak ada submit/verifikasi yang terpanggil dan
+    // ringkasan yang ditampilkan tetap pada saldo/status semula.
+    expect(dataSource.submittedInvoiceId, isNull);
+    expect(dataSource.verifyCalls, isEmpty);
+    expect(find.text('Rp 6.905.000'), findsWidgets);
+    expect(find.text('Belum dibayar'), findsWidgets);
+
+    // Alur bukti transfer yang sudah ada tetap dapat dibuka dari detail.
+    await tester.ensureVisible(find.text('Bayar Tagihan Ini'));
+    await tester.tap(find.text('Bayar Tagihan Ini'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('Upload Bukti Transfer'), findsOneWidget);
+    expect(find.text('Galeri'), findsOneWidget);
+    expect(dataSource.submittedInvoiceId, isNull);
+  });
+
   testWidgets('pengurus melihat antrean dan dapat menerima pembayaran', (
     tester,
   ) async {
@@ -219,6 +345,16 @@ void main() {
     );
 
     expect(find.text('Upload Bukti Transfer Manual'), findsNothing);
+
+    await tester.ensureVisible(find.text('Desember 2026').last);
+    await tester.tap(find.text('Desember 2026').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.byKey(const Key('demo-qris-section')), findsNothing);
+    expect(find.text('Pembayaran melalui QRIS'), findsNothing);
+    expect(find.text('Bayar Tagihan Ini'), findsNothing);
+    expect(dataSource.submittedInvoiceId, isNull);
   });
 
   testWidgets('tombol kontak menampilkan pengurus dari server', (tester) async {

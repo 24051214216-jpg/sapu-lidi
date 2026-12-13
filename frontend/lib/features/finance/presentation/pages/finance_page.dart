@@ -44,6 +44,7 @@ class _FinancePageState extends State<FinancePage> {
   static const Color _line = Color(0xFFE7EAF2);
   static const Color _softGreen = Color(0xFFE8F8ED);
   static const Color _softBlue = Color(0xFFEAF3FF);
+  static const String _demoQrisAsset = 'assets/images/qris_simulasi_demo.png';
 
   late final FinanceRemoteDataSource _financeDataSource;
   FinanceSummary? _summary;
@@ -479,97 +480,256 @@ class _FinancePageState extends State<FinancePage> {
 
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return Container(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           decoration: const BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetContext).size.height * 0.92,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Detail Tagihan',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: _text,
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
                   ),
-                  _statusChip(
-                    label: invoice.statusLabel,
-                    color: _invoiceChipColor(invoice.status),
-                    textColor: _invoiceChipTextColor(invoice.status),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Detail Tagihan',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: _text,
+                          ),
+                        ),
+                      ),
+                      _statusChip(
+                        label: invoice.statusLabel,
+                        color: _invoiceChipColor(invoice.status),
+                        textColor: _invoiceChipTextColor(invoice.status),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 12),
+                  _detailLine('Periode', invoice.periode),
+                  _detailLine(
+                    'Total tagihan',
+                    _formatRupiah(invoice.totalTagihan),
+                  ),
+                  _detailLine('Status', invoice.statusLabel),
+                  if (relatedPayments.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Pembayaran terkait',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: _text,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final payment in relatedPayments)
+                      Text(
+                        '${_formatRupiah(payment.jumlah)} • ${payment.statusLabel}',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: _muted,
+                        ),
+                      ),
+                  ],
+                  if (invoice.status == 'BELUM_BAYAR' && _canSubmitPayment) ...[
+                    const SizedBox(height: 16),
+                    _buildDemoQrisSection(invoice),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _openUploadSheet(invoice);
+                        },
+                        icon: const Icon(Icons.upload_file_rounded, size: 17),
+                        label: const Text('Bayar Tagihan Ini'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _green,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 12),
-              _detailLine('Periode', invoice.periode),
-              _detailLine(
-                'Total tagihan',
-                _formatRupiah(invoice.totalTagihan),
-              ),
-              _detailLine('Status', invoice.statusLabel),
-              if (relatedPayments.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Pembayaran terkait',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: _text,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                for (final payment in relatedPayments)
-                  Text(
-                    '${_formatRupiah(payment.jumlah)} • ${payment.statusLabel}',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      color: _muted,
-                    ),
-                  ),
-              ],
-              if (invoice.status == 'BELUM_BAYAR' && _canSubmitPayment) ...[
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _openUploadSheet(invoice);
-                    },
-                    icon: const Icon(Icons.upload_file_rounded, size: 17),
-                    label: const Text('Bayar Tagihan Ini'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _green,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  /// Informasi QRIS simulasi khusus demonstrasi.
+  ///
+  /// Bagian ini hanya ilustrasi visual. Widget ini tidak memanggil payment
+  /// gateway, tidak membuat Payment, dan tidak mengubah status Invoice atau
+  /// saldo CashLedger.
+  Widget _buildDemoQrisSection(InvoiceSummary invoice) {
+    return Container(
+      key: const Key('demo-qris-section'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  color: _softGreen,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.qr_code_2_rounded,
+                  size: 19,
+                  color: _green,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pembayaran melalui QRIS',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: _text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'QRIS (Simulasi)',
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: _muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _line),
+              ),
+              child: Image.asset(
+                _demoQrisAsset,
+                width: 176,
+                height: 176,
+                fit: BoxFit.contain,
+                semanticLabel: 'Ilustrasi QRIS simulasi demo',
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'RT 04 / RW 07 Sukamaju (Demo)',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: _text,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Metode pembayaran: QRIS (Simulasi)',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: _muted,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            decoration: BoxDecoration(
+              color: _softGreen,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'Nominal tagihan',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: _muted,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _formatRupiah(invoice.totalTagihan),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _green,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1F1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFF5C6C6)),
+            ),
+            child: Text(
+              'QRIS DEMO — TIDAK DAPAT DIGUNAKAN UNTUK TRANSAKSI NYATA',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFFB42318),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
