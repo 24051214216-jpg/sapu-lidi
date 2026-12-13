@@ -8,6 +8,7 @@ import 'package:sapu_lidi/features/agenda/data/datasources/agenda_remote_datasou
 Map<String, dynamic> _eventJson({
   String status = 'AKAN_DATANG',
   bool withLocation = true,
+  bool rewardsEligible = true,
   String judul = 'Kerja Bakti Bulanan',
 }) {
   return {
@@ -27,6 +28,7 @@ Map<String, dynamic> _eventJson({
             ? 'Berlangsung'
             : 'Selesai',
     'isAttendanceOpen': status == 'BERLANGSUNG' && withLocation,
+    'rewardsEligible': rewardsEligible,
     'createdAt': '2026-12-01T08:00:00.000Z',
     'updatedAt': '2026-12-01T08:00:00.000Z',
   };
@@ -66,7 +68,9 @@ void main() {
         'events': [
           _eventJson(),
           _eventJson(
-              status: 'BERLANGSUNG', judul: 'Kerja Bakti Hari Ini (Demo)'),
+              status: 'BERLANGSUNG',
+              rewardsEligible: false,
+              judul: 'Kerja Bakti Hari Ini (Demo)'),
         ],
         'total': 2,
       },
@@ -79,6 +83,8 @@ void main() {
     expect(events.first.judul, 'Kerja Bakti Bulanan');
     expect(events.first.isUpcoming, isTrue);
     expect(events.first.hasLocation, isTrue);
+    expect(events.first.rewardsEligible, isTrue);
+    expect(events.last.rewardsEligible, isFalse);
     expect(events.last.isOngoing, isTrue);
     expect(events.last.isAttendanceOpen, isTrue);
   });

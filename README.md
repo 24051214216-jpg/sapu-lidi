@@ -25,6 +25,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Platform Flutter Web & Android | Tersedia |
 | Kontak darurat SOS dari data pengurus server | Berjalan |
 | Aspirasi (pengajuan, dukungan, komentar, status oleh Ketua RT) | Berjalan end-to-end |
+| Community Rewards MVP (poin gotong royong dari Attendance, ledger, badge; verifikasi Ketua RT) | Berjalan end-to-end |
 | Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
@@ -198,6 +199,11 @@ Base URL: `/api/v1`.
 | POST | `/aspirations/{id}/comments` | Bearer | Menambah komentar |
 | GET | `/aspirations/{id}/history` | Bearer | Riwayat perubahan status |
 | PATCH | `/aspirations/{id}/status` | Bearer (KETUA_RT) | Mengubah status dengan tanggapan/alasan |
+| GET | `/rewards/me` | Bearer | Ringkasan poin/badge, riwayat kontribusi, ledger milik sendiri |
+| GET | `/rewards/public` | Bearer | Ringkasan publik warga (nama, total poin, badge, kegiatan terverifikasi) |
+| GET | `/rewards/pending` | Bearer (KETUA_RT) | Antrean verifikasi kontribusi Rewards |
+| POST | `/rewards/contributions` | Bearer (WARGA) | Membuat pengajuan kontribusi idempotent dari Attendance |
+| PATCH | `/rewards/contributions/{id}/verify` | Bearer (KETUA_RT) | Menerima (2 poin + ledger + badge) atau menolak beralasan |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 

@@ -53,6 +53,7 @@ export function formatEvent(row, now = new Date()) {
     statusLabel: EVENT_STATUS_LABEL[status] ?? status,
     // Absensi mensyaratkan kegiatan berlangsung dan titik lokasi tercatat.
     isAttendanceOpen: status === EVENT_STATUS.BERLANGSUNG && hasLocation,
+    rewardsEligible: row.rewardsEligible === true,
     createdAt: isoOrNull(row.createdAt),
     updatedAt: isoOrNull(row.updatedAt),
   };

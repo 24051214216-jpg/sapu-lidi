@@ -17,6 +17,9 @@ import '../../../news/presentation/pages/berita_page.dart';
 import '../../../emergency/presentation/pages/sos_page.dart';
 import '../../../agenda/presentation/pages/agenda_list_page.dart';
 import '../../../attendance/presentation/pages/attendance_history_page.dart';
+import '../../../rewards/data/datasources/reward_remote_datasource.dart';
+import '../../../rewards/data/models/reward_model.dart';
+import '../../../rewards/presentation/pages/rewards_page.dart';
 import 'home_page.dart';
 
 class MainShellPage extends StatefulWidget {
@@ -42,7 +45,9 @@ class _MainShellPageState extends State<MainShellPage> {
   int _selectedIndex = 0;
   Map<String, dynamic> _user = <String, dynamic>{};
   FinanceSummary? _financeSummary;
+  RewardSummary? _rewardSummary;
   bool _isLoading = true;
+  bool _isLoadingRewards = true;
 
   @override
   void initState() {
@@ -79,9 +84,10 @@ class _MainShellPageState extends State<MainShellPage> {
         DioClient.create(storage: _storage),
       );
 
-      // Ringkasan keuangan dimuat terpisah agar kegagalannya tidak
-      // menghalangi tampilnya profil warga.
+      // Ringkasan keuangan dan Rewards dimuat terpisah agar kegagalannya
+      // tidak menghalangi tampilnya profil warga.
       _loadFinanceSummary();
+      _loadRewardsSummary();
 
       final latestUser = await profileDataSource.getCurrentUser();
 
@@ -137,6 +143,35 @@ class _MainShellPageState extends State<MainShellPage> {
       // Kartu keuangan tetap menampilkan status belum tersedia tanpa
       // mengganggu bagian dashboard lainnya.
     }
+  }
+
+  Future<void> _loadRewardsSummary() async {
+    try {
+      final rewards = await RewardRemoteDataSource(
+        DioClient.create(storage: _storage),
+      ).getMyRewards();
+
+      if (!mounted) return;
+
+      setState(() {
+        _rewardSummary = rewards.summary;
+      });
+    } catch (_) {
+      // Kartu Rewards pada profil tetap dapat dibuka untuk memuat ulang dan
+      // menampilkan pesan error yang sesuai di halaman Rewards.
+    } finally {
+      if (mounted && _isLoadingRewards) {
+        setState(() {
+          _isLoadingRewards = false;
+        });
+      }
+    }
+  }
+
+  void _openRewards() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => RewardsPage(user: _user)),
+    );
   }
 
   // ============================================================
@@ -586,6 +621,8 @@ class _MainShellPageState extends State<MainShellPage> {
             emailVerified ? 'Terverifikasi' : 'Belum terverifikasi',
           ),
           const SizedBox(height: 22),
+          _rewardsProfileCard(),
+          const SizedBox(height: 10),
           FilledButton.icon(
             onPressed: _editName,
             icon: const Icon(Icons.edit_rounded),
@@ -612,6 +649,96 @@ class _MainShellPageState extends State<MainShellPage> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(13),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rewardsProfileCard() {
+    final summary = _rewardSummary;
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFDFEEE4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.emoji_events_outlined,
+                size: 20,
+                color: _green,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Rewards & Badges',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: _text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _isLoadingRewards
+                          ? 'Memuat poin...'
+                          : summary == null
+                              ? 'Poin belum dapat dimuat'
+                              : '${summary.totalPoints} poin • ${summary.verifiedCount} kegiatan terverifikasi',
+                      style: GoogleFonts.inter(fontSize: 11, color: _muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (summary != null && summary.badges.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: summary.badges
+                  .map(
+                    (badge) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F8ED),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        badge.label,
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: _green,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _openRewards,
+              icon: const Icon(Icons.chevron_right_rounded, size: 16),
+              label: const Text('Lihat Riwayat'),
             ),
           ),
         ],

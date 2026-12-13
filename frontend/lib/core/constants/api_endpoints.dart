@@ -67,6 +67,13 @@ abstract final class ApiEndpoints {
 
   // Aspirasi warga.
   static const String aspirations = '/aspirations';
+
+  // Community Rewards & Badges.
+  static const String rewards = '/rewards';
+  static const String myRewards = '/rewards/me';
+  static const String publicRewards = '/rewards/public';
+  static const String pendingRewards = '/rewards/pending';
+  static const String rewardContributions = '/rewards/contributions';
   // Health check.
   static const String health = '/health';
 }

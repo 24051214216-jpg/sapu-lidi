@@ -14,6 +14,7 @@ import attendanceRoutes from './routes/v1/attendances.routes.js';
 import newsRoutes from './routes/v1/news.routes.js';
 import notificationRoutes from './routes/v1/notifications.routes.js';
 import aspirationRoutes from './routes/v1/aspirations.routes.js';
+import rewardRoutes from './routes/v1/rewards.routes.js';
 
 const app = express();
 
@@ -49,6 +50,7 @@ app.use('/api/v1/attendances', attendanceRoutes);
 app.use('/api/v1/news', newsRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/aspirations', aspirationRoutes);
+app.use('/api/v1/rewards', rewardRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({

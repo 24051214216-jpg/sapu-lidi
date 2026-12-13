@@ -18,7 +18,9 @@
  * 12. daftar berita.
  * 13. daftar notifikasi.
  * 14. daftar aspirasi.
- * 15. tidak ada data uji E2E yang tertinggal di berita/aspirasi.
+ * 15. ringkasan Rewards akun demo.
+ * 16. otorisasi antrean Rewards untuk WARGA ditolak.
+ * 17. tidak ada data uji E2E yang tertinggal di berita/aspirasi.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -284,6 +286,37 @@ async function run() {
     Array.isArray(aspirationList)
       ? `${aspirationList.length} aspirasi`
       : aspirations.body?.message,
+  );
+
+  const myRewards = await requestJson('/api/v1/rewards/me', {
+    headers: authHeaders,
+  });
+  const rewardSummary = myRewards.body?.data?.summary;
+
+  record(
+    'Ringkasan Rewards akun demo',
+    myRewards.response.ok &&
+      myRewards.body?.success === true &&
+      rewardSummary != null &&
+      Array.isArray(myRewards.body.data.contributions) &&
+      Array.isArray(myRewards.body.data.ledger),
+    rewardSummary
+      ? `${rewardSummary.totalPoints ?? 0} poin, ` +
+          `${rewardSummary.verifiedCount ?? 0} terverifikasi, ` +
+          `${rewardSummary.badges?.length ?? 0} badge`
+      : myRewards.body?.message,
+  );
+
+  const pendingRewards = await requestJson('/api/v1/rewards/pending', {
+    headers: authHeaders,
+  });
+
+  record(
+    'Otorisasi antrean Rewards',
+    pendingRewards.response.status === 403,
+    pendingRewards.response.status === 403
+      ? 'WARGA ditolak 403 (antrean khusus Ketua RT)'
+      : pendingRewards.body?.message,
   );
 
   // Aspirasi mendukung offset, jadi ambil semua halaman berdasarkan total

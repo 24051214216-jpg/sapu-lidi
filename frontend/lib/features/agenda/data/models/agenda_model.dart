@@ -17,6 +17,7 @@ class AgendaModel {
       status: json['status']?.toString() ?? 'AKAN_DATANG',
       statusLabel: json['statusLabel']?.toString() ?? '',
       isAttendanceOpen: json['isAttendanceOpen'] == true,
+      rewardsEligible: json['rewardsEligible'] == true,
       createdAt: _toDateTime(json['createdAt']),
       updatedAt: _toDateTime(json['updatedAt']),
     );

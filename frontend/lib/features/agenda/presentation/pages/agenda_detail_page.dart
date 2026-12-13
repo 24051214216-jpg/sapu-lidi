@@ -318,6 +318,14 @@ class _AgendaDetailPageState extends State<AgendaDetailPage> {
                     'Belum dicatat',
                   ),
                 ],
+                if (_event.rewardsEligible) ...[
+                  const SizedBox(height: 14),
+                  _detailRow(
+                    Icons.emoji_events_outlined,
+                    'REWARDS',
+                    'Layak poin — 2 poin setelah kontribusi fisik diverifikasi Ketua RT',
+                  ),
+                ],
               ],
             ),
           ),

@@ -53,6 +53,7 @@ function createDependencies(overrides = {}) {
   const calls = {
     removed: [],
     created: null,
+    rewardCreations: [],
     findAttendancesByUser: 0,
     findAllAttendances: 0,
   };
@@ -75,6 +76,12 @@ function createDependencies(overrides = {}) {
     },
     eventRepository: {
       findEventById: async () => eventRow(),
+    },
+    rewards: {
+      createContribution: async (data) => {
+        calls.rewardCreations.push(data);
+        return { contribution: { id: 'reward-1' }, created: true };
+      },
     },
     storage: {
       remove: async (filename) => {
@@ -160,6 +167,57 @@ test('createAttendance berhasil di dalam radius dan tidak menghapus foto', async
   assert.deepEqual(calls.removed, []);
   assert.equal(attendance.isMocked, true);
   assert.equal(attendance.distanceMeters, 42);
+});
+
+test('createAttendance membuat pengajuan rewards untuk event layak', async () => {
+  const { calls, dependencies } = createDependencies({
+    eventRepository: {
+      findEventById: async () => eventRow({ rewardsEligible: true }),
+    },
+  });
+
+  const attendance = await createAttendance(
+    {
+      userId: OWNER_ID,
+      role: 'WARGA',
+      input: validInput(),
+      photo: { filename: FILENAME },
+      now: NOW,
+    },
+    dependencies,
+  );
+
+  assert.deepEqual(calls.rewardCreations, [
+    { attendanceId: ATTENDANCE_ID, userId: OWNER_ID, eventId: EVENT_ID },
+  ]);
+  assert.deepEqual(calls.removed, []);
+});
+
+test('createAttendance tetap berhasil bila pengajuan rewards gagal dibuat', async () => {
+  const { calls, dependencies } = createDependencies({
+    eventRepository: {
+      findEventById: async () => eventRow({ rewardsEligible: true }),
+    },
+    rewards: {
+      createContribution: async () => {
+        throw new Error('koneksi rewards terputus');
+      },
+    },
+  });
+
+  const attendance = await createAttendance(
+    {
+      userId: OWNER_ID,
+      role: 'WARGA',
+      input: validInput(),
+      photo: { filename: FILENAME },
+      now: NOW,
+    },
+    dependencies,
+  );
+
+  assert.equal(attendance.id, ATTENDANCE_ID);
+  assert.deepEqual(calls.removed, []);
 });
 
 test('createAttendance mengizinkan jarak tepat 100 meter', async () => {

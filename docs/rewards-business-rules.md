@@ -1,10 +1,10 @@
 # SapuLidi Community Rewards — Business Rules
 
-- **Status:** Draft aturan bisnis berdasarkan keputusan yang telah disepakati.
-- **Versi:** 1.2
-- **Ruang lingkup:** Fase 0 / spesifikasi bisnis sebelum implementasi.
+- **Status:** MVP Contribution & Badges diimplementasikan terbatas setelah instruksi eksplisit pemilik proyek.
+- **Versi:** 1.3
+- **Ruang lingkup:** Fase MVP — Contribution & Badges (tanpa katalog penukaran dan voucher).
 - **Dokumen terkait:** `AGENTS.md`, Bagian 5.6.
-- **Catatan penting:** Dokumen ini belum memberi izin untuk mulai mengimplementasikan fitur. Implementasi MVP tetap menunggu instruksi eksplisit pemilik proyek.
+- **Catatan penting:** Verifikator MVP adalah Ketua RT. Cakupan kewenangan Koordinator untuk Rewards belum ditetapkan dan belum diberi akses verifikasi.
 
 ## 1. Tujuan
 
@@ -50,7 +50,7 @@ Setiap Event harus memiliki penanda kelayakan Rewards. Event rapat, sosialisasi,
 - Jika terdapat kesalahan pencatatan setelah penolakan, hanya Ketua RT yang dapat melakukan koreksi melalui transaksi koreksi yang tercatat beserta alasan.
 - Koreksi tidak boleh menghapus jejak keputusan awal atau membuat total poin menjadi negatif.
 
-**Belum ditetapkan:** cakupan kewenangan Koordinator, misalnya apakah semua Koordinator dapat memverifikasi seluruh kegiatan atau hanya kegiatan tertentu. Keputusan ini harus dikunci sebelum otorisasi diimplementasikan.
+**Keputusan MVP:** verifikasi hanya oleh Ketua RT. Cakupan kewenangan Koordinator, misalnya apakah semua Koordinator dapat memverifikasi seluruh kegiatan atau hanya kegiatan tertentu, belum ditetapkan dan harus dikunci sebelum akses Koordinator ditambahkan.
 
 ## 4. Aturan Poin
 
@@ -175,7 +175,7 @@ Daftar ini wajib diselesaikan sebelum bagian implementasi yang terkait dimulai.
 
 | Area | Keputusan yang belum ditetapkan |
 |---|---|
-| Verifikasi | Cakupan kegiatan yang boleh diverifikasi setiap Koordinator |
+| Verifikasi | Cakupan kegiatan yang boleh diverifikasi setiap Koordinator (di luar MVP Ketua RT saja) |
 | Event | Penanganan perubahan/pembatalan Event terhadap streak dan badge |
 | Koreksi | Dampak koreksi setelah penolakan terhadap perhitungan badge/streak |
 | Reward makanan | Nilai poin/ambang kelayakan tiap item |

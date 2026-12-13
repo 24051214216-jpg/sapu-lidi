@@ -18,6 +18,7 @@ bukan rencana.
 | SOS | Form, `GET/POST /emergencies`, `GET /emergencies/contacts`, `PATCH /emergencies/{id}/status` | Berjalan |
 | Agenda | `GET /events`, `GET /events/{id}` (read-only) | Berjalan |
 | Absensi | `GET/POST /attendances` (multipart), `GET /attendances/{id}/photo` | Berjalan |
+| Rewards & Badges | `GET /rewards/me`, `GET /rewards/public`, `GET /rewards/pending`, `POST /rewards/contributions`, `PATCH /rewards/contributions/{id}/verify` | Berjalan (MVP) |
 | Berita | `GET/POST /news`, `PUT/PATCH/DELETE /news/{id}` | Berjalan |
 | Notifikasi | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | Berjalan |
 | Aspirasi | `GET/POST /aspirations`, dukungan, komentar, status Ketua RT | Berjalan |
@@ -140,9 +141,14 @@ Pastikan `CORS_ORIGIN` di `backend/.env` memuat `http://localhost:5000`.
    waktu absensi dari server. Di browser desktop, pemilih kamera dapat
    menampilkan pilihan berkas — jelaskan batasannya dengan jujur di
    presentasi. Buka "Riwayat Absensi" untuk melihat catatan dan foto
-   selfie yang hanya dapat dibuka akun berwenang. Jelaskan bahwa
-   agenda tetap read-only (belum ada endpoint kelola kegiatan) dan
-   deteksi mock GPS di web tidak dapat diandalkan.
+   selfie yang hanya dapat dibuka akun berwenang. Pada kegiatan kerja bakti
+   yang ditandai layak Rewards, absensi membuat pengajuan kontribusi
+   `PENDING` secara otomatis; poin baru masuk setelah Ketua RT
+   memverifikasinya. Buka **Profil → Rewards & Badges** sebagai warga untuk
+   melihat poin, badge, riwayat, dan ledger, lalu login Ketua RT untuk
+   membuka antrean verifikasi. Jelaskan bahwa agenda tetap read-only
+   (belum ada endpoint kelola kegiatan) dan deteksi mock GPS di web tidak
+   dapat diandalkan.
 9. **SOS** - dari dashboard buka tombol SOS. Pilih kategori, ketuk
    "Ambil Lokasi GPS" (izinkan akses lokasi; bila ditolak, isi koordinat
    manual, misalnya latitude `-7.335000` dan longitude `112.740000`),
@@ -211,7 +217,7 @@ menghapus.
 - [ ] Login akun demo berhasil dan saldo tampil.
 - [ ] `npm run setup:demo-assets -- --check` melaporkan semua aset tersedia.
 - [ ] Jendela event "Kerja Bakti Hari Ini (Demo)" sudah digeser dan berstatus berlangsung.
-- [ ] `npm run verify:demo` di `backend/` menampilkan lima belas pemeriksaan OK.
+- [ ] `npm run verify:demo` di `backend/` menampilkan tujuh belas pemeriksaan OK.
 - [ ] Sesi tersimpan setelah refresh browser.
 - [ ] Tab lain ditutup agar notifikasi tidak mengganggu.
 - [ ] Ukuran jendela browser disiapkan (mode perangkat mobile) agar layout rapi.

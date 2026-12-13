@@ -18,6 +18,7 @@ class AttendanceRecordModel {
       noRumah: json['noRumah']?.toString(),
       eventJudul: json['eventJudul']?.toString(),
       eventLokasi: json['eventLokasi']?.toString(),
+      eventRewardsEligible: json['eventRewardsEligible'] == true,
       distanceMeters: _toIntOrNull(json['distanceMeters']),
     );
   }

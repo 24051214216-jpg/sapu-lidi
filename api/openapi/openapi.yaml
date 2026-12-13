@@ -1875,6 +1875,106 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /rewards/me:
+    get:
+      tags: [Rewards]
+      summary: Ringkasan, riwayat kontribusi, dan ledger Rewards milik sendiri
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Data Rewards berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/MyRewards' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /rewards/public:
+    get:
+      tags: [Rewards]
+      summary: Ringkasan publik Rewards warga
+      description: >
+        Hanya nama, total poin kumulatif, badge, dan jumlah kegiatan
+        terverifikasi yang dikembalikan.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      responses:
+        '200':
+          description: Ringkasan publik berhasil diambil
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rewards/pending:
+    get:
+      tags: [Rewards]
+      summary: Antrean verifikasi Rewards (Ketua RT)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Antrean verifikasi berhasil diambil
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rewards/contributions:
+    post:
+      tags: [Rewards]
+      summary: Membuat pengajuan kontribusi dari Attendance (WARGA)
+      description: >
+        Pengajuan bersifat idempotent per Attendance. Attendance pada Event
+        yang tidak layak Rewards ditolak.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRewardContributionRequest' }
+      responses:
+        '200':
+          description: Pengajuan sudah ada
+        '201':
+          description: Pengajuan berhasil dibuat
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /rewards/contributions/{id}/verify:
+    patch:
+      tags: [Rewards]
+      summary: Memverifikasi atau menolak kontribusi (Ketua RT)
+      description: >
+        VERIFIED mencatat contribution terverifikasi, ledger EARNED 2 poin,
+        dan badge yang memenuhi syarat dalam satu transaksi. REJECTED wajib
+        beralasan dan bersifat final untuk Attendance tersebut.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyRewardContributionRequest' }
+      responses:
+        '200':
+          description: Keputusan kontribusi berhasil disimpan
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -1906,6 +2006,92 @@ components:
         fotoProfil: { type: string, nullable: true }
         rt: { type: string, nullable: true }
         rw: { type: string, nullable: true }
+    RewardBadge:
+      type: object
+      properties:
+        key: { type: string, enum: [RELAWAN_AKTIF, SAHABAT_LINGKUNGAN, PAHLAWAN_GOTONG_ROYONG, WARGA_KONSISTEN] }
+        label: { type: string }
+        description: { type: string, nullable: true }
+        awardedAt: { type: string, format: date-time, nullable: true }
+    RewardContribution:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        attendanceId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, VERIFIED, REJECTED] }
+        statusLabel: { type: string }
+        pointsAwarded: { type: integer }
+        decisionReason: { type: string, nullable: true }
+        verifiedBy: { type: string, format: uuid, nullable: true }
+        namaVerifikator: { type: string, nullable: true }
+        verifiedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        waktuAbsen: { type: string, format: date-time, nullable: true }
+        isMocked: { type: boolean }
+        namaWarga: { type: string, nullable: true }
+        blokRumah: { type: string, nullable: true }
+        noRumah: { type: string, nullable: true }
+        eventJudul: { type: string, nullable: true }
+        eventLokasi: { type: string, nullable: true }
+        eventMulaiAt: { type: string, format: date-time, nullable: true }
+        eventSelesaiAt: { type: string, format: date-time, nullable: true }
+        eventRewardsEligible: { type: boolean }
+    RewardLedgerEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        contributionId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        entryType: { type: string, enum: [EARNED] }
+        points: { type: integer }
+        description: { type: string }
+        eventJudul: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, nullable: true }
+    RewardSummary:
+      type: object
+      properties:
+        totalPoints: { type: integer }
+        verifiedCount: { type: integer }
+        pendingCount: { type: integer }
+        rejectedCount: { type: integer }
+        badges:
+          type: array
+          items: { $ref: '#/components/schemas/RewardBadge' }
+    MyRewards:
+      type: object
+      properties:
+        summary: { $ref: '#/components/schemas/RewardSummary' }
+        contributions:
+          type: array
+          items: { $ref: '#/components/schemas/RewardContribution' }
+        ledger:
+          type: array
+          items: { $ref: '#/components/schemas/RewardLedgerEntry' }
+    PublicRewardSummary:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        nama: { type: string }
+        totalPoints: { type: integer }
+        verifiedCount: { type: integer }
+        badges:
+          type: array
+          items: { $ref: '#/components/schemas/RewardBadge' }
+    CreateRewardContributionRequest:
+      type: object
+      required: [attendanceId]
+      properties:
+        attendanceId: { type: string, format: uuid }
+    VerifyRewardContributionRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [VERIFIED, REJECTED] }
+        reason: { type: string, maxLength: 500, nullable: true }
     FinanceSummary:
       type: object
       properties:

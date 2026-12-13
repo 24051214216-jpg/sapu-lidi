@@ -152,7 +152,7 @@ ON CONFLICT (id) DO NOTHING;
 -- ----------------------------------------------------------------------------
 INSERT INTO public."Event" (
   id, judul, deskripsi, lokasi, "mulaiAt", "selesaiAt", latitude, longitude,
-  "createdAt", "updatedAt"
+  "rewardsEligible", "createdAt", "updatedAt"
 )
 VALUES
   (
@@ -163,7 +163,7 @@ VALUES
     NOW() - INTERVAL '30 days',
     NOW() - INTERVAL '30 days' + INTERVAL '3 hours',
     -6.1944000, 106.8229000,
-    NOW(), NOW()
+    true, NOW(), NOW()
   ),
   (
     '51111111-1111-4111-8111-111111111102',
@@ -173,7 +173,7 @@ VALUES
     NOW() + INTERVAL '12 days',
     NOW() + INTERVAL '12 days' + INTERVAL '2 hours',
     -6.1948000, 106.8231000,
-    NOW(), NOW()
+    false, NOW(), NOW()
   ),
   (
     '51111111-1111-4111-8111-111111111103',
@@ -183,7 +183,7 @@ VALUES
     NOW() + INTERVAL '5 days',
     NOW() + INTERVAL '5 days' + INTERVAL '3 hours',
     -6.1944000, 106.8229000,
-    NOW(), NOW()
+    true, NOW(), NOW()
   ),
   (
     '51111111-1111-4111-8111-111111111104',
@@ -193,7 +193,7 @@ VALUES
     NOW() - INTERVAL '1 hour',
     NOW() + INTERVAL '3 hours',
     -6.1944000, 106.8229000,
-    NOW(), NOW()
+    true, NOW(), NOW()
   ),
   (
     '51111111-1111-4111-8111-111111111105',
@@ -203,7 +203,7 @@ VALUES
     NOW() + INTERVAL '1 day',
     NOW() + INTERVAL '1 day' + INTERVAL '2 hours',
     NULL, NULL,
-    NOW(), NOW()
+    false, NOW(), NOW()
   )
 ON CONFLICT (id) DO NOTHING;
 

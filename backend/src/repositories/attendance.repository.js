@@ -14,7 +14,8 @@ const ATTENDANCE_COLUMNS = `
   u."blokRumah",
   u."noRumah",
   e.judul AS "eventJudul",
-  e.lokasi AS "eventLokasi"
+  e.lokasi AS "eventLokasi",
+  e."rewardsEligible" AS "eventRewardsEligible"
 `;
 
 const ATTENDANCE_FROM = `

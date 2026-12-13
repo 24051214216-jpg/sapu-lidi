@@ -12,6 +12,7 @@ class AgendaEvent {
     required this.status,
     required this.statusLabel,
     this.isAttendanceOpen = false,
+    this.rewardsEligible = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -27,6 +28,7 @@ class AgendaEvent {
   final String status;
   final String statusLabel;
   final bool isAttendanceOpen;
+  final bool rewardsEligible;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 

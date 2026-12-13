@@ -14,6 +14,7 @@ class AttendanceRecord {
     this.noRumah,
     this.eventJudul,
     this.eventLokasi,
+    this.eventRewardsEligible = false,
     this.distanceMeters,
   });
 
@@ -34,5 +35,6 @@ class AttendanceRecord {
   final String? noRumah;
   final String? eventJudul;
   final String? eventLokasi;
+  final bool eventRewardsEligible;
   final int? distanceMeters;
 }

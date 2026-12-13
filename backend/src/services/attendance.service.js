@@ -4,6 +4,7 @@ import { resolveAttendancePhotoPath } from '../config/upload.config.js';
 import { ATTENDANCE_RADIUS_METERS } from '../constants/attendance.js';
 import * as eventRepository from '../repositories/agenda.repository.js';
 import * as attendanceRepository from '../repositories/attendance.repository.js';
+import * as rewardRepository from '../repositories/reward.repository.js';
 import {
   canCreateAttendance,
   canViewAllAttendances,
@@ -46,6 +47,7 @@ export function formatAttendance(row) {
     noRumah: row.noRumah ?? null,
     eventJudul: row.eventJudul ?? null,
     eventLokasi: row.eventLokasi ?? null,
+    eventRewardsEligible: row.eventRewardsEligible === true,
   };
 }
 
@@ -82,6 +84,7 @@ export async function createAttendance(
     dependencies.attendanceRepository ?? attendanceRepository;
   const events = dependencies.eventRepository ?? eventRepository;
   const storage = dependencies.storage ?? defaultStorage;
+  const rewards = dependencies.rewards ?? rewardRepository;
   const distance =
     dependencies.distanceFn ?? haversineMeters;
 
@@ -184,6 +187,19 @@ export async function createAttendance(
   if (!created) {
     await discardPhoto();
     throw new AppError('Absensi gagal disimpan. Silakan coba lagi.', 500);
+  }
+
+  if (event.rewardsEligible === true) {
+    try {
+      await rewards.createContribution({
+        attendanceId: created.id,
+        userId,
+        eventId: input.eventId,
+      });
+    } catch {
+      // Absensi tetap sah. Pengajuan Rewards dapat dibuat ulang secara
+      // idempotent melalui endpoint Rewards bila penyimpanan awal gagal.
+    }
   }
 
   return {

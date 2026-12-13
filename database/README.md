@@ -10,7 +10,7 @@ bukan desain yang pernah direncanakan.
 
 | File | Fungsi |
 |---|---|
-| `snapshots/schema.sql` | Skema aktual: 16 tabel PascalCase. Dibuat dengan `pg_dump --schema-only` dari database pengembangan. |
+| `snapshots/schema.sql` | Skema aktual saat ini (termasuk tabel Rewards). Dibuat dengan `pg_dump --schema-only` dari database pengembangan. |
 | `snapshots/seed-demo-data.sql` | Data demo fiktif: akun demo, kas RT, tagihan, agenda, berita, inventaris, surat, tamu, absensi, notifikasi. |
 | `seed-assets/` | Aset demo yang ikut repository (mis. bukti transfer) dan disalin ke `backend/storage/` oleh `npm run setup:demo-assets`. |
 | `migrations/` | Perubahan incremental setelah baseline (mis. kolom email dan verifikasi email). |
@@ -26,7 +26,7 @@ bukan desain yang pernah direncanakan.
 - `_prisma_migrations` masih ada sebagai sisa riwayat, tetapi Prisma **tidak dipakai**
   (`backend/prisma/schema.prisma` kosong). Jangan mengandalkan Prisma untuk migrasi.
 - Seluruh modul pada alur utama (keuangan, agenda, berita, surat, tamu, inventaris,
-  absensi, SOS, notifikasi, aspirasi) sudah memiliki endpoint backend. Modul admin
+  absensi, SOS, notifikasi, aspirasi, Rewards) sudah memiliki endpoint backend. Modul admin
   belum memiliki UI/API.
 
 ### Peta tabel
@@ -37,8 +37,9 @@ bukan desain yang pernah direncanakan.
 | OTP | `AuthOtp` | `noHp`, `purpose`, `otpHash`, `expiresAt`, `attempts`, `consumedAt` |
 | OTP lama | `AuthLoginChallenge` | Sisa alur login OTP; tidak dipakai lagi |
 | Keuangan | `CashLedger`, `Invoice`, `Payment` | `tipe` (`MASUK`/`KELUAR`), `status` invoice/payment |
-| Agenda | `Event` | `judul`, `mulaiAt`, `selesaiAt`, `lokasi` |
+| Agenda | `Event` | `judul`, `mulaiAt`, `selesaiAt`, `lokasi`, `rewardsEligible` |
 | Absensi | `Attendance` | `eventId`, `userId`, `fotoSelfie`, `latitude`, `longitude` |
+| Rewards | `RewardContribution`, `RewardPointLedger`, `UserBadge` | `attendanceId` unik, `status`, `pointsAwarded`, `entryType`, `badgeKey` unik per user |
 | Berita | `News` | `authorId`, `judul`, `konten`, `kategori` |
 | Surat | `Letter` | `userId`, `jenisSurat`, `keperluan`, `status`, `qrToken` |
 | Buku tamu | `Guest` | `userId`, `namaTamu`, `nikTamu`, `tglMulai`, `tglSelesai` |
@@ -55,6 +56,9 @@ Nilai status yang dipakai seed dan backend:
 - `AssetLoan.status`: `DIAJUKAN`, `DISETUJUI`, `DITOLAK`, `DIKEMBALIKAN`
 - `Guest.status`: `MENGINAP`, `SELESAI`
 - `SosRequest.status`: `MENUNGGU`, `DIPROSES`, `SELESAI`
+- `RewardContribution.status`: `PENDING`, `VERIFIED`, `REJECTED`
+- `RewardPointLedger.entryType`: `EARNED` (MVP)
+- `UserBadge.badgeKey`: `RELAWAN_AKTIF`, `SAHABAT_LINGKUNGAN`, `PAHLAWAN_GOTONG_ROYONG`, `WARGA_KONSISTEN`
 
 ## Cara membangun database dari nol
 
@@ -125,10 +129,14 @@ mengubah data warga yang sudah ada.
 |---|---|
 | `20261125_add_user_email.sql` | Kolom `email` dan indeks unik case-insensitive |
 | `20261210_add_registration_email_verification.sql` | Kolom `emailVerifiedAt` dan label OTP `REGISTRATION` |
+| `20261213_add_rewards.sql` | Kolom `Event.rewardsEligible`, tabel `RewardContribution`, `RewardPointLedger`, dan `UserBadge` |
 
-Urutan penerapan pada database baru: `schema.sql` → `seed-demo-data.sql`. Dua migrasi di
+Urutan penerapan pada database baru: `schema.sql` → `seed-demo-data.sql`. Migrasi email di
 atas **sudah tercakup** di `schema.sql`, jadi tidak perlu dijalankan ulang; file migrasi
-disimpan agar riwayat perubahan tetap dapat ditelusuri.
+disimpan agar riwayat perubahan tetap dapat ditelusuri. Migrasi Rewards juga tercakup di
+`schema.sql` untuk database baru. Untuk database yang sudah terisi, jalankan
+`20261213_add_rewards.sql` secara sadar — migrasi ini idempotent dan hanya menambah
+kolom/tabel/index serta mengklasifikasikan Event seed demo.
 
 ## Aturan keamanan data
 

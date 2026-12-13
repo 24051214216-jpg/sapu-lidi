@@ -9,6 +9,7 @@ const EVENT_COLUMNS = `
   e."selesaiAt",
   e.latitude,
   e.longitude,
+  e."rewardsEligible",
   e."createdAt",
   e."updatedAt"
 `;

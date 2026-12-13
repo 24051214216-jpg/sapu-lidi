@@ -281,6 +281,7 @@ CREATE TABLE public."Event" (
     latitude double precision,
     lokasi text NOT NULL,
     longitude double precision,
+    "rewardsEligible" boolean DEFAULT false NOT NULL,
     id uuid NOT NULL
 );
 
@@ -383,6 +384,54 @@ CREATE TABLE public."Payment" (
     id uuid NOT NULL,
     "invoiceId" uuid NOT NULL,
     "userId" uuid NOT NULL
+);
+
+
+--
+-- Name: RewardContribution; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."RewardContribution" (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    "attendanceId" uuid NOT NULL,
+    "userId" uuid NOT NULL,
+    "eventId" uuid NOT NULL,
+    status text DEFAULT 'PENDING'::text NOT NULL,
+    "pointsAwarded" integer DEFAULT 0 NOT NULL,
+    "decisionReason" text,
+    "verifiedBy" uuid,
+    "verifiedAt" timestamp(3) without time zone,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: RewardPointLedger; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."RewardPointLedger" (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    "contributionId" uuid NOT NULL,
+    "userId" uuid NOT NULL,
+    "eventId" uuid NOT NULL,
+    "entryType" text DEFAULT 'EARNED'::text NOT NULL,
+    points integer NOT NULL,
+    description text NOT NULL,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: UserBadge; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."UserBadge" (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    "userId" uuid NOT NULL,
+    "badgeKey" text NOT NULL,
+    "contributionId" uuid,
+    "awardedAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 
@@ -548,6 +597,43 @@ ALTER TABLE ONLY public."Payment"
 
 
 --
+-- Name: RewardContribution RewardContribution_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardContribution"
+    ADD CONSTRAINT "RewardContribution_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: RewardPointLedger RewardPointLedger_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardPointLedger"
+    ADD CONSTRAINT "RewardPointLedger_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: UserBadge UserBadge_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."UserBadge"
+    ADD CONSTRAINT "UserBadge_pkey" PRIMARY KEY (id);
+
+
+ALTER TABLE ONLY public."RewardContribution"
+    ADD CONSTRAINT "RewardContribution_status_check" CHECK (status IN ('PENDING', 'VERIFIED', 'REJECTED')),
+    ADD CONSTRAINT "RewardContribution_points_check" CHECK (((status = 'VERIFIED'::text) AND ("pointsAwarded" = 2)) OR ((status <> 'VERIFIED'::text) AND ("pointsAwarded" = 0))),
+    ADD CONSTRAINT "RewardContribution_decision_audit_check" CHECK ((((status = 'PENDING'::text) AND ("verifiedBy" IS NULL) AND ("verifiedAt" IS NULL)) OR ((status <> 'PENDING'::text) AND ("verifiedBy" IS NOT NULL) AND ("verifiedAt" IS NOT NULL))));
+
+ALTER TABLE ONLY public."RewardPointLedger"
+    ADD CONSTRAINT "RewardPointLedger_entryType_check" CHECK ("entryType" IN ('EARNED')),
+    ADD CONSTRAINT "RewardPointLedger_points_check" CHECK (points > 0);
+
+ALTER TABLE ONLY public."UserBadge"
+    ADD CONSTRAINT "UserBadge_badgeKey_check" CHECK ("badgeKey" IN ('RELAWAN_AKTIF', 'SAHABAT_LINGKUNGAN', 'PAHLAWAN_GOTONG_ROYONG', 'WARGA_KONSISTEN'));
+
+
+--
 -- Name: SosRequest SosRequest_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -618,6 +704,69 @@ CREATE UNIQUE INDEX "User_nik_key" ON public."User" USING btree (nik);
 --
 
 CREATE UNIQUE INDEX "User_noHp_key" ON public."User" USING btree ("noHp");
+
+
+--
+-- Name: RewardContribution_attendanceId_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "RewardContribution_attendanceId_key" ON public."RewardContribution" USING btree ("attendanceId");
+
+
+--
+-- Name: RewardContribution_user_status_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "RewardContribution_user_status_created_idx" ON public."RewardContribution" USING btree ("userId", status, "createdAt" DESC);
+
+
+--
+-- Name: RewardContribution_status_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "RewardContribution_status_created_idx" ON public."RewardContribution" USING btree (status, "createdAt" ASC);
+
+
+--
+-- Name: RewardContribution_eventId_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "RewardContribution_eventId_idx" ON public."RewardContribution" USING btree ("eventId");
+
+
+--
+-- Name: RewardPointLedger_contributionId_entryType_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "RewardPointLedger_contributionId_entryType_key" ON public."RewardPointLedger" USING btree ("contributionId", "entryType");
+
+
+--
+-- Name: RewardPointLedger_user_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "RewardPointLedger_user_created_idx" ON public."RewardPointLedger" USING btree ("userId", "createdAt" DESC);
+
+
+--
+-- Name: RewardPointLedger_eventId_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "RewardPointLedger_eventId_idx" ON public."RewardPointLedger" USING btree ("eventId");
+
+
+--
+-- Name: UserBadge_userId_badgeKey_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "UserBadge_userId_badgeKey_key" ON public."UserBadge" USING btree ("userId", "badgeKey");
+
+
+--
+-- Name: UserBadge_user_awarded_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "UserBadge_user_awarded_idx" ON public."UserBadge" USING btree ("userId", "awardedAt" ASC);
 
 
 --
@@ -720,6 +869,78 @@ ALTER TABLE ONLY public."Payment"
 
 ALTER TABLE ONLY public."Payment"
     ADD CONSTRAINT "Payment_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: RewardContribution RewardContribution_attendanceId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardContribution"
+    ADD CONSTRAINT "RewardContribution_attendanceId_fkey" FOREIGN KEY ("attendanceId") REFERENCES public."Attendance"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: RewardContribution RewardContribution_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardContribution"
+    ADD CONSTRAINT "RewardContribution_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: RewardContribution RewardContribution_eventId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardContribution"
+    ADD CONSTRAINT "RewardContribution_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES public."Event"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: RewardContribution RewardContribution_verifiedBy_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardContribution"
+    ADD CONSTRAINT "RewardContribution_verifiedBy_fkey" FOREIGN KEY ("verifiedBy") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: RewardPointLedger RewardPointLedger_contributionId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardPointLedger"
+    ADD CONSTRAINT "RewardPointLedger_contributionId_fkey" FOREIGN KEY ("contributionId") REFERENCES public."RewardContribution"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: RewardPointLedger RewardPointLedger_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardPointLedger"
+    ADD CONSTRAINT "RewardPointLedger_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: RewardPointLedger RewardPointLedger_eventId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."RewardPointLedger"
+    ADD CONSTRAINT "RewardPointLedger_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES public."Event"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: UserBadge UserBadge_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."UserBadge"
+    ADD CONSTRAINT "UserBadge_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: UserBadge UserBadge_contributionId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."UserBadge"
+    ADD CONSTRAINT "UserBadge_contributionId_fkey" FOREIGN KEY ("contributionId") REFERENCES public."RewardContribution"(id) ON UPDATE CASCADE ON DELETE SET NULL;
 
 
 --
