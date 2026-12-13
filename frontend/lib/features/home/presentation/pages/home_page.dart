@@ -12,6 +12,11 @@ import '../../../news/data/repositories/news_repository_impl.dart';
 import '../../../news/domain/entities/news_article.dart';
 import '../../../news/domain/repositories/news_repository.dart';
 import '../../../news/domain/usecases/get_news.dart';
+import '../../../notification/domain/repositories/notification_repository.dart';
+import '../../../notification/domain/usecases/get_notifications.dart';
+import '../../../notification/presentation/pages/notification_list_page.dart';
+import '../../../notification/data/datasources/notification_remote_datasource.dart';
+import '../../../notification/data/repositories/notification_repository_impl.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -23,6 +28,7 @@ class HomePage extends StatelessWidget {
     this.financeSummary,
     this.newsRepository,
     this.onOpenNewsDetail,
+    this.notificationRepository,
   });
 
   final Map<String, dynamic> user;
@@ -36,6 +42,9 @@ class HomePage extends StatelessWidget {
 
   /// Dipanggil saat kartu warta diketuk dengan id berita terkait.
   final ValueChanged<String>? onOpenNewsDetail;
+
+  /// Dapat diisi saat pengujian untuk lonceng notifikasi Beranda.
+  final NotificationRepository? notificationRepository;
 
   static const Color _green = Color(0xFF107C41);
   static const Color _greenDark = Color(0xFF084C27);
@@ -175,19 +184,7 @@ class HomePage extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
-          tooltip: 'Notifikasi',
-          onPressed: () => _showInfo(
-            context,
-            'Notifikasi',
-            'Notifikasi warga belum tersedia.',
-          ),
-          icon: const Icon(
-            Icons.notifications_none_rounded,
-            color: _text,
-            size: 25,
-          ),
-        ),
+        _NotificationBell(repository: notificationRepository),
         const SizedBox(width: 5),
         InkWell(
           onTap: () => onNavigate(4),
@@ -970,6 +967,100 @@ class HomePage extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Mengerti'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lonceng notifikasi Beranda dengan jumlah belum dibaca dari server.
+class _NotificationBell extends StatefulWidget {
+  const _NotificationBell({this.repository});
+
+  final NotificationRepository? repository;
+
+  @override
+  State<_NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<_NotificationBell> {
+  static const Color _text = Color(0xFF17251C);
+  static const Color _red = Color(0xFFC62828);
+
+  late final NotificationRepository _repository;
+  int _unreadCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ??
+        NotificationRepositoryImpl(
+          NotificationRemoteDataSource(DioClient.create()),
+        );
+    _loadCount();
+  }
+
+  Future<void> _loadCount() async {
+    try {
+      final count = await GetUnreadCount(_repository)();
+
+      if (!mounted) return;
+
+      setState(() {
+        _unreadCount = count;
+      });
+    } catch (_) {
+      // Badge hanya tampil bila jumlah berhasil dimuat dari server.
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NotificationListPage(repository: _repository),
+      ),
+    );
+
+    if (mounted) {
+      await _loadCount();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Notifikasi',
+      onPressed: _openNotifications,
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Icon(
+            Icons.notifications_none_rounded,
+            color: _text,
+            size: 25,
+          ),
+          if (_unreadCount > 0)
+            Positioned(
+              right: -6,
+              top: -6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: _red,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                constraints: const BoxConstraints(minWidth: 18),
+                child: Text(
+                  _unreadCount > 99 ? '99+' : '$_unreadCount',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

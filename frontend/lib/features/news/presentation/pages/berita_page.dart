@@ -16,6 +16,7 @@ import '../../domain/usecases/get_news_detail.dart';
 import '../../domain/usecases/submit_news.dart';
 import '../../domain/usecases/update_news.dart';
 import '../../domain/usecases/update_news_status.dart';
+import '../../../notification/presentation/pages/notification_list_page.dart';
 
 class BeritaPage extends StatefulWidget {
   const BeritaPage({
@@ -1030,8 +1031,13 @@ class _BeritaPageState extends State<BeritaPage> {
             ),
           ),
           IconButton(
+            tooltip: 'Notifikasi',
             onPressed: () {
-              _showToast('Notifikasi belum tersedia pada tahap ini.');
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const NotificationListPage(),
+                ),
+              );
             },
             icon: const Icon(Icons.notifications_none_rounded),
           ),

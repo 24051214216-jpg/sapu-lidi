@@ -147,6 +147,10 @@ Base URL: `/api/v1`.
 | PUT | `/news/{id}` | Bearer | Mengubah berita sesuai kewenangan |
 | PATCH | `/news/{id}/status` | Bearer (KETUA_RT/KOORDINATOR) | Menerbitkan/menolak/menarik berita |
 | DELETE | `/news/{id}` | Bearer | Mengarsipkan berita (soft-delete) sesuai kewenangan |
+| GET | `/notifications` | Bearer | Notifikasi milik pengguna (`unreadCount` dari server) |
+| GET | `/notifications/unread-count` | Bearer | Jumlah notifikasi belum dibaca |
+| PATCH | `/notifications/read-all` | Bearer | Menandai semua notifikasi telah dibaca |
+| PATCH | `/notifications/{id}/read` | Bearer | Menandai satu notifikasi telah dibaca |
 
 Kontrak lengkap: `api/openapi/openapi.yaml`.
 
@@ -175,7 +179,7 @@ CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
 ## Batasan yang diketahui
 
 - Modul bisnis selain autentikasi, keuangan read-only, buku tamu, e-surat,
-  inventaris, SOS, agenda read-only, absensi, dan berita belum punya API.
+  inventaris, SOS, agenda read-only, absensi, berita, dan notifikasi belum punya API.
   Agenda belum dapat dibuat/diubah lewat API pada tahap ini.
 - Deteksi mock GPS di Flutter Web tidak dapat diandalkan; flag `isMocked`
   hanya dicatat dari perangkat dan tidak otomatis menolak absensi. Foto

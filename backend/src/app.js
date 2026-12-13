@@ -12,6 +12,7 @@ import emergencyRoutes from './routes/v1/emergencies.routes.js';
 import agendaRoutes from './routes/v1/agendas.routes.js';
 import attendanceRoutes from './routes/v1/attendances.routes.js';
 import newsRoutes from './routes/v1/news.routes.js';
+import notificationRoutes from './routes/v1/notifications.routes.js';
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.use('/api/v1/emergencies', emergencyRoutes);
 app.use('/api/v1/events', agendaRoutes);
 app.use('/api/v1/attendances', attendanceRoutes);
 app.use('/api/v1/news', newsRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({

@@ -6,6 +6,9 @@ import 'package:sapu_lidi/features/guest_book/presentation/pages/guest_book_page
 import 'package:sapu_lidi/features/home/presentation/pages/home_page.dart';
 import 'package:sapu_lidi/features/news/domain/entities/news_article.dart';
 import 'package:sapu_lidi/features/news/domain/repositories/news_repository.dart';
+import 'package:sapu_lidi/features/notification/domain/entities/app_notification.dart';
+import 'package:sapu_lidi/features/notification/domain/repositories/notification_repository.dart';
+import 'package:sapu_lidi/features/notification/presentation/pages/notification_list_page.dart';
 
 class _FakeNewsRepository implements NewsRepository {
   final article = NewsArticle(
@@ -63,10 +66,33 @@ class _FakeNewsRepository implements NewsRepository {
   Future<NewsArticle> deleteNews(String id) async => article;
 }
 
+class _FakeNotificationRepository implements NotificationRepository {
+  @override
+  Future<List<AppNotification>> getNotifications({
+    bool? unreadOnly,
+    int? limit,
+    int? offset,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<int> getUnreadCount() async => 3;
+
+  @override
+  Future<AppNotification> markNotificationRead(String id) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<int> markAllNotificationsRead() async => 0;
+}
+
 Widget _app({
   required ValueChanged<int> onNavigate,
   NewsRepository? newsRepository,
   ValueChanged<String>? onOpenNewsDetail,
+  NotificationRepository? notificationRepository,
 }) {
   return MaterialApp(
     home: Scaffold(
@@ -83,6 +109,7 @@ Widget _app({
         onOpenBerita: () {},
         newsRepository: newsRepository,
         onOpenNewsDetail: onOpenNewsDetail,
+        notificationRepository: notificationRepository,
       ),
     ),
   );
@@ -178,5 +205,27 @@ void main() {
     await tester.pump();
 
     expect(openedId, repository.article.id);
+  });
+
+  testWidgets('lonceng Beranda menampilkan badge jumlah dari server',
+      (tester) async {
+    await tester.pumpWidget(
+      _app(
+        onNavigate: (_) {},
+        notificationRepository: _FakeNotificationRepository(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    _drainLayoutExceptions(tester);
+
+    expect(find.text('3'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.notifications_none_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    _drainLayoutExceptions(tester);
+
+    expect(find.byType(NotificationListPage), findsOneWidget);
   });
 }

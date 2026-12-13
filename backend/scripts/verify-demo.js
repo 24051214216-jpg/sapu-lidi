@@ -15,6 +15,7 @@
  * 9. daftar kegiatan agenda.
  * 10. daftar absensi.
  * 11. daftar berita.
+ * 12. daftar notifikasi.
  *
  * Pemakaian:
  *   node scripts/verify-demo.js
@@ -240,6 +241,21 @@ async function run() {
     Array.isArray(newsList)
       ? `${newsList.length} berita`
       : news.body?.message,
+  );
+
+  const notifications = await requestJson('/api/v1/notifications', {
+    headers: authHeaders,
+  });
+  const notificationList = notifications.body?.data?.notifications;
+
+  record(
+    'Daftar notifikasi',
+    notifications.response.ok &&
+      notifications.body?.success === true &&
+      Array.isArray(notificationList),
+    Array.isArray(notificationList)
+      ? `${notificationList.length} notifikasi, ${notifications.body.data.unreadCount ?? 0} belum dibaca`
+      : notifications.body?.message,
   );
 }
 

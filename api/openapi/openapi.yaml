@@ -1127,6 +1127,118 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /notifications:
+    get:
+      tags: [Notifikasi]
+      summary: Daftar notifikasi milik pengguna
+      description: >
+        Hanya notifikasi milik pengguna yang sedang login. Query
+        opsional `unreadOnly=true`, `limit`, dan `offset`. Respons
+        menyertakan `total` dan `unreadCount` dari server.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: unreadOnly
+          schema: { type: boolean, default: false }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: Daftar notifikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      notifications:
+                        type: array
+                        items: { $ref: '#/components/schemas/AppNotification' }
+                      total: { type: integer }
+                      unreadCount: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/unread-count:
+    get:
+      tags: [Notifikasi]
+      summary: Jumlah notifikasi belum dibaca
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Jumlah belum dibaca
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      unreadCount: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/read-all:
+    patch:
+      tags: [Notifikasi]
+      summary: Menandai semua notifikasi telah dibaca
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua notifikasi ditandai dibaca
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      updatedCount: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifikasi]
+      summary: Menandai satu notifikasi telah dibaca
+      description: >
+        Notifikasi milik pengguna lain diperlakukan tidak ditemukan (404).
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Notifikasi ditandai dibaca
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      notification: { $ref: '#/components/schemas/AppNotification' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /health:
     get:
       tags: [Health]
@@ -1465,6 +1577,15 @@ components:
         noRumah: { type: string, nullable: true }
         createdAt: { type: string, format: date-time, nullable: true }
         updatedAt: { type: string, format: date-time, nullable: true }
+    AppNotification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        judul: { type: string }
+        pesan: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true }
     SuccessEnvelope:
       type: object
       properties:

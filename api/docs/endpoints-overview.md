@@ -357,11 +357,33 @@ Aturan bisnis dan validasi:
 - Judul 5–200 karakter; konten 10–5000 karakter.
 - Penghapusan bersifat lunak (`deletedAt`); berita terhapus tidak tampil dan detailnya 404.
 
+## Notifikasi
+
+| Method | Path | Body | Auth | Keterangan |
+|---|---|---|---|---|
+| GET | `/notifications` | - (query `unreadOnly`, `limit`, `offset` opsional) | Bearer | Notifikasi milik pengguna yang sedang login (`total` + `unreadCount` dari server) |
+| GET | `/notifications/unread-count` | - | Bearer | Jumlah notifikasi belum dibaca |
+| PATCH | `/notifications/read-all` | - | Bearer | Menandai seluruh notifikasi telah dibaca |
+| PATCH | `/notifications/{id}/read` | - | Bearer | Menandai satu notifikasi telah dibaca (milik lain → 404) |
+
+Aturan bisnis dan validasi:
+
+- Isolasi data ditegakkan di server berdasarkan `userId` dari token;
+  pengguna tidak dapat melihat atau mengubah notifikasi pengguna lain.
+- Tabel `public."Notification"` sudah mencukupi (`judul`, `pesan`,
+  `isRead`, `createdAt`) sehingga tidak ada migration.
+- Tidak ada kolom referensi tujuan, sehingga ketukan pada notifikasi
+  hanya menandai telah dibaca — navigasi tujuan belum tersedia dan
+  tidak dikarang.
+- Belum ada push notification eksternal; pembuatan notifikasi untuk
+  modul lain menggunakan fungsi internal `createNotification` pada
+  service (belum terekspos sebagai endpoint tulis).
+
 ## Health
 
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/api/health` | - | Status server, versi, timestamp |
 
-Endpoint modul lain (notifikasi, admin)
+Endpoint modul lain (admin)
 **belum tersedia**.

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sapu_lidi/features/news/domain/entities/news_article.dart';
 import 'package:sapu_lidi/features/news/domain/repositories/news_repository.dart';
 import 'package:sapu_lidi/features/news/presentation/pages/berita_page.dart';
+import 'package:sapu_lidi/features/notification/presentation/pages/notification_list_page.dart';
 
 NewsArticle _article({
   String id = '61111111-1111-4111-8111-111111111101',
@@ -284,8 +285,7 @@ void main() {
     expect(find.text('Berita & Pengumuman'), findsNothing);
   });
 
-  testWidgets('lonceng menampilkan pesan jujur tanpa angka karangan',
-      (tester) async {
+  testWidgets('lonceng membuka halaman Notifikasi', (tester) async {
     final repository = _FakeNewsRepository([_article()]);
 
     await _pumpBerita(tester, repository: repository);
@@ -294,10 +294,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(
-      find.text('Notifikasi belum tersedia pada tahap ini.'),
-      findsOneWidget,
-    );
+    expect(find.byType(NotificationListPage), findsOneWidget);
     expect(find.textContaining('pengumuman baru dari pengurus'), findsNothing);
   });
 
