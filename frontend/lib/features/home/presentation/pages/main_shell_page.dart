@@ -452,6 +452,7 @@ class _MainShellPageState extends State<MainShellPage> {
           onOpenInventory: _openInventory,
           onOpenAgenda: _openAgenda,
           onOpenAttendanceHistory: _openAttendanceHistory,
+          onOpenRewards: _openRewards,
         );
 
       case 4:
@@ -1111,6 +1112,7 @@ class _ServicesPage extends StatelessWidget {
     required this.onOpenInventory,
     required this.onOpenAgenda,
     required this.onOpenAttendanceHistory,
+    required this.onOpenRewards,
   });
 
   final VoidCallback onOpenESurat;
@@ -1119,6 +1121,7 @@ class _ServicesPage extends StatelessWidget {
   final VoidCallback onOpenInventory;
   final VoidCallback onOpenAgenda;
   final VoidCallback onOpenAttendanceHistory;
+  final VoidCallback onOpenRewards;
 
   static const Color _green = Color(0xFF107C41);
   static const Color _text = Color(0xFF17251C);
@@ -1156,6 +1159,12 @@ class _ServicesPage extends StatelessWidget {
         title: 'Riwayat Absensi',
         description: 'Catatan kehadiran kegiatan warga.',
         onTap: onOpenAttendanceHistory,
+      ),
+      (
+        icon: Icons.emoji_events_outlined,
+        title: 'Rewards & Badges',
+        description: 'Poin kontribusi gotong royong dan badge warga.',
+        onTap: onOpenRewards,
       ),
       (
         icon: Icons.forum_outlined,

@@ -4,6 +4,7 @@ import 'package:sapu_lidi/features/aspiration/presentation/pages/aspirasi_page.d
 import 'package:sapu_lidi/features/e_letter/presentation/pages/letter_request_page.dart';
 import 'package:sapu_lidi/features/guest_book/presentation/pages/guest_book_page.dart';
 import 'package:sapu_lidi/features/home/presentation/pages/home_page.dart';
+import 'package:sapu_lidi/features/home/presentation/pages/panduan_warga_page.dart';
 import 'package:sapu_lidi/features/news/domain/entities/news_article.dart';
 import 'package:sapu_lidi/features/news/domain/repositories/news_repository.dart';
 import 'package:sapu_lidi/features/notification/domain/entities/app_notification.dart';
@@ -175,6 +176,21 @@ void main() {
     await _tapTile(tester, 'Aspirasi');
 
     expect(find.byType(AspirasiPage), findsOneWidget);
+  });
+
+  testWidgets('tombol Panduan Warga membuka halaman panduan', (tester) async {
+    tester.view.physicalSize = const Size(900, 3600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await _pumpHome(tester, (_) {});
+    await _tapTile(tester, 'Panduan Warga');
+
+    expect(find.byType(PanduanWargaPage), findsOneWidget);
+    expect(find.text('Keuangan & Iuran'), findsOneWidget);
+    expect(find.text('Agenda, Absensi & Rewards'), findsOneWidget);
+    expect(find.text('SOS & Keamanan'), findsOneWidget);
   });
 
   testWidgets('pratinjau warta menampilkan berita server dan membuka detail',

@@ -17,6 +17,7 @@ import '../../../notification/domain/usecases/get_notifications.dart';
 import '../../../notification/presentation/pages/notification_list_page.dart';
 import '../../../notification/data/datasources/notification_remote_datasource.dart';
 import '../../../notification/data/repositories/notification_repository_impl.dart';
+import 'panduan_warga_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -359,12 +360,13 @@ class HomePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     InkWell(
-                      onTap: () => _showInfo(
-                        context,
-                        'Panduan Warga',
-                        'Panduan penggunaan layanan SapuLidi '
-                            'akan tersedia di bagian ini.',
-                      ),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PanduanWargaPage(),
+                          ),
+                        );
+                      },
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -941,37 +943,6 @@ class HomePage extends StatelessWidget {
               fontSize: 9,
               color: _muted,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showInfo(
-    BuildContext context,
-    String title,
-    String message,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          title,
-          style: GoogleFonts.plusJakartaSans(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        content: Text(
-          message,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            height: 1.5,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Mengerti'),
           ),
         ],
       ),
