@@ -283,7 +283,7 @@ Backend yang lebih baru pernah menggunakan pg secara langsung, walaupun tabel _p
 5.6. SapuLidi Community Rewards — aturan bisnis yang telah disepakati
 
 Status dan sumber kebenaran
-Bagian ini mencatat keputusan bisnis yang telah disepakati pemilik proyek. Rincian operasional yang belum diputuskan ditandai sebagai BELUM DITETAPKAN dan tidak boleh ditebak oleh AI Agent. Dokumen `docs/rewards-business-rules.md` menjadi spesifikasi bisnis terperinci dan harus konsisten dengan bagian ini. Jika terdapat perbedaan, hentikan implementasi yang terdampak dan minta keputusan pemilik proyek; jangan memilih salah satu secara sepihak.
+Bagian ini mencatat keputusan bisnis yang telah disepakati pemilik proyek. Rincian operasional yang belum diputuskan ditandai sebagai BELUM DITETAPKAN dan tidak boleh ditebak oleh AI Agent. Dokumen `backend/docs/rewards-business-rules.md` menjadi spesifikasi bisnis terperinci dan harus konsisten dengan bagian ini. Jika terdapat perbedaan, hentikan implementasi yang terdampak dan minta keputusan pemilik proyek; jangan memilih salah satu secara sepihak.
 
 Tujuan
 Community Rewards bertujuan mendorong partisipasi warga dalam kegiatan gotong royong fisik di lingkungan RT/RW dan memberi apresiasi yang transparan atas kontribusi yang benar-benar dilakukan.
@@ -355,7 +355,7 @@ G. Prinsip teknis dan batas implementasi
 - Perubahan poin, koreksi, dan penukaran reward harus memiliki audit trail yang dapat ditelusuri.
 - Jangan mengurangi poin ketika reward makanan ditukarkan. Jangan menyatukan voucher mitra dengan mekanisme penukaran poin.
 - Jangan membuat tabel, endpoint, role, UI, atau business logic berdasarkan asumsi. Audit repository dan database aktual terlebih dahulu.
-- Jangan memulai implementasi hanya karena aturan bisnis tercantum di dokumen ini. Implementasi MVP baru boleh dimulai setelah pemilik proyek secara eksplisit memerintahkan, misalnya: "Implementasikan MVP Rewards & Badges sesuai AGENTS.md dan docs/rewards-business-rules.md."
+- Jangan memulai implementasi hanya karena aturan bisnis tercantum di dokumen ini. Implementasi MVP baru boleh dimulai setelah pemilik proyek secara eksplisit memerintahkan, misalnya: "Implementasikan MVP Rewards & Badges sesuai AGENTS.md dan backend/docs/rewards-business-rules.md."
 - Jika keputusan yang BELUM DITETAPKAN diperlukan untuk menyelesaikan bagian implementasi, hentikan bagian tersebut dan minta keputusan spesifik. Jangan mengisi kekosongan dengan asumsi.
 
 6. KEPUTUSAN PRODUK YANG TIDAK BOLEH DIUBAH SEPihak

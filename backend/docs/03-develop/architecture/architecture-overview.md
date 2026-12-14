@@ -7,8 +7,8 @@ Dokumen terkait:
 
 - ERD dan relasi tabel: `database/erd/README.md`
 - Kamus data: `database/docs/data-dictionary.md`
-- Use case dan aktor: `docs/02-define/use-case-model.md`
-- Kontrak API: `api/openapi/openapi.yaml`
+- Use case dan aktor: `backend/docs/02-define/use-case-model.md`
+- Kontrak API: `backend/openapi/openapi.yaml`
 - Aturan kerja pengembangan: `AGENTS.md`
 
 ## 1. Ringkasan
@@ -328,7 +328,7 @@ Bagian ini menjadi daftar kerja saat menyusun gambar pada naskah.
 1. **Mermaid** (paling cepat): salin blok `mermaid` di dokumen ini ke
    <https://mermaid.live>, lalu *Actions → PNG/SVG*. Hasilnya siap ditempel ke Word.
 2. **draw.io** (<https://app.diagrams.net>): gambar ulang mengikuti daftar komponen di atas;
-   simpan berkasnya sebagai `arsitektur.drawio` di folder `docs/presentation/slides/`.
+   simpan berkasnya sebagai `arsitektur.drawio` di folder `backend/docs/presentation/slides/`.
 3. **PlantUML**: gunakan kotak `package` untuk setiap lapisan bila ingin gaya UML resmi.
 
 Semua gambar sebaiknya memakai palet yang sama: hijau `#006130` untuk klien,

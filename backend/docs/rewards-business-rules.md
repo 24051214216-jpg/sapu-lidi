@@ -201,7 +201,7 @@ Pembuatan atau pembaruan dokumen ini **bukan** izin untuk mengubah aplikasi.
 
 Implementasi MVP baru boleh dimulai setelah pemilik proyek memberikan instruksi eksplisit, misalnya:
 
-> Implementasikan MVP Rewards & Badges sesuai AGENTS.md dan docs/rewards-business-rules.md.
+> Implementasikan MVP Rewards & Badges sesuai AGENTS.md dan backend/docs/rewards-business-rules.md.
 
 Sebelum instruksi tersebut diberikan, AI Agent hanya boleh melakukan pekerjaan dokumentasi atau analisis yang secara eksplisit diminta. Jangan mengubah kode aplikasi, schema/database, API, maupun UI Rewards.
 

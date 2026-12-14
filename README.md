@@ -1,89 +1,148 @@
-# Sapu Lidi
+# Sapu Lidi — SuperApp Layanan Warga RT/RW
 
-> Super-app layanan warga RT/RW: autentikasi warga, kas & iuran, e-surat, buku tamu,
-> siaga darurat (SOS), inventaris alat, absensi kegiatan, warta warga, serta
-> Community Rewards & Badges berbasis kontribusi kerja bakti terverifikasi.
+> SuperApp RT/RW berbasis Flutter dan Node.js untuk pelayanan warga, administrasi,
+> keuangan, informasi lingkungan, kegiatan, inventaris, buku tamu, absensi, aspirasi,
+> laporan darurat (SOS), warta harian media, serta Community Rewards & Badges berbasis
+> kontribusi kerja bakti yang terverifikasi.
 
-| | |
+| Identitas | Keterangan |
 |---|---|
-| **Nama** | Naufal Daffa Wimasurya |
-| **NIM** | 24051214216 |
-| **Mata Kuliah** | Pemrograman Aplikasi Bergerak (Tugas Akhir, individu) |
-| **Judul** | Sapu Lidi: Super-App Layanan Warga RT/RW Berbasis Flutter dan Node.js dengan Community Rewards & Badges |
+| Nama | Naufal Daffa Wimasurya |
+| NIM | 24051214216 |
+| Mata kuliah | Pemrograman Aplikasi Bergerak (Tugas Akhir, individu) |
+| Judul | Sapu Lidi: Super-App Layanan Warga RT/RW Berbasis Flutter dan Node.js dengan Community Rewards & Badges |
 
-## Status implementasi
+Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana. Rincian status,
+arsitektur, kontrak API, dan basis data berada pada dokumen pendukung yang ditautkan
+di bagian [Dokumentasi](#dokumentasi).
 
-Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
+## Daftar isi
 
-| Bagian | Status |
-|---|---|
-| Autentikasi (registrasi, OTP email, login, reset password, profil) | Berjalan end-to-end |
-| Dashboard profil warga (`GET /auth/me`, ubah nama `PATCH /auth/me`) | Berjalan |
-| Keuangan (kas RT, tagihan, riwayat, unggah bukti, verifikasi pengurus, PDF kas) | Berjalan end-to-end |
-| Buku tamu (lapor, daftar/riwayat, tandai selesai) | Berjalan end-to-end |
-| E-Surat (ajukan, riwayat, status, PDF resmi + QR setelah disetujui, bukti pengajuan PDF) | Berjalan end-to-end |
-| Sesi tersimpan (buka aplikasi langsung ke dashboard) | Berjalan |
-| Platform Flutter Web & Android | Tersedia |
-| Kontak darurat SOS dari data pengurus server | Berjalan |
-| Aspirasi (pengajuan, dukungan, komentar, status oleh Ketua RT) | Berjalan end-to-end |
-| Community Rewards MVP (poin gotong royong dari Attendance, ledger, badge; verifikasi Ketua RT) | Berjalan end-to-end |
-| Test otomatis | 165 test Flutter dan 302 test Node.js (auth, keuangan, buku tamu, e-surat, agenda/absensi, aspirasi, Rewards) |
+- [Fitur dan status implementasi](#fitur-dan-status-implementasi)
+- [Community Rewards & Badges](#community-rewards--badges)
+- [Arsitektur](#arsitektur)
+- [Struktur repository](#struktur-repository)
+- [Prasyarat](#prasyarat)
+- [Panduan menjalankan dari nol](#panduan-menjalankan-dari-nol)
+- [Akun demo](#akun-demo)
+- [Skrip operasional demo](#skrip-operasional-demo)
+- [Kontrak API](#kontrak-api)
+- [Basis data](#basis-data)
+- [Pengujian](#pengujian)
+- [Keamanan](#keamanan)
+- [Batasan yang diketahui](#batasan-yang-diketahui)
+- [Dokumentasi](#dokumentasi)
 
-Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
-Langkah demonstrasi aplikasi ada di `docs/04-deliver/demo-runbook.md`.
+## Fitur dan status implementasi
 
-Dokumentasi teknis untuk laporan:
+| Modul | Fungsi utama | Status |
+|---|---|---|
+| Autentikasi | Register warga dengan OTP email, login nomor HP + password, lupa/reset password, sesi tersimpan | Berjalan end-to-end |
+| Profil & dashboard | Profil warga terkini, ubah nama tampilan, ringkasan beranda | Berjalan |
+| Agenda & absensi | Daftar kegiatan, absensi selfie + GPS dengan geofence, riwayat absensi sesuai peran | Berjalan (pengelolaan event masih read-only) |
+| Community Rewards | Pengajuan kontribusi dari absensi, verifikasi Ketua RT, ledger poin, badge, katalog hadiah informatif | Berjalan end-to-end |
+| Keuangan | Kas RT, tagihan iuran, riwayat pembayaran, unggah bukti transfer, verifikasi pengurus, PDF laporan kas | Berjalan end-to-end |
+| E-Surat | Pengajuan surat, riwayat dan perubahan status, PDF resmi + QR setelah disetujui, PDF bukti pengajuan | Berjalan end-to-end |
+| Buku tamu | Pelaporan kunjungan tamu, riwayat sesuai peran, tandai tamu selesai | Berjalan end-to-end |
+| Inventaris & peminjaman | Katalog aset, pengajuan peminjaman, persetujuan/pengembalian oleh pengurus | Berjalan end-to-end |
+| Berita RT | Berita/pengumuman warga dengan kategori, pengajuan warga, penerbitan oleh pengurus | Berjalan |
+| Warta Terkini | Berita harian dari kanal RSS resmi media Indonesia (Antara, CNN Indonesia, Tempo), terpisah dari berita RT | Berjalan |
+| Notifikasi | Notifikasi dalam aplikasi dan penandaan sudah dibaca | Berjalan |
+| Aspirasi | Pengajuan aspirasi, dukungan, komentar, riwayat status yang diubah Ketua RT | Berjalan end-to-end |
+| SOS darurat | Laporan siaga darurat, kontak darurat pengurus, penanganan status oleh petugas | Berjalan (tanpa push notification) |
+| Admin | Panel administrasi | Belum memiliki UI/API |
 
-| Dokumen | Isi |
-|---|---|
-| `docs/03-develop/architecture/architecture-overview.md` | Arsitektur sistem, alur permintaan, keamanan, deployment, dan sumber diagram Mermaid |
-| `docs/02-define/use-case-model.md` | Aktor, 39 use case, skenario rinci, dan berkas PlantUML |
-| `database/erd/README.md` | Spesifikasi ERD, diagram Mermaid per modul, kardinalitas, dan checklist gambar |
-| `database/erd/sapulidi.dbml` | Sumber DBML untuk membuat gambar ERD di dbdiagram.io |
-| `database/docs/data-dictionary.md` | Kamus data seluruh tabel dan kolom |
-| `database/docs/naming-convention.md` | Konvensi penamaan basis data |
+## Community Rewards & Badges
+
+Rewards adalah fitur pembeda SapuLidi: warga memperoleh apresiasi atas kontribusi
+**tenaga fisik gotong royong yang benar-benar dilakukan dan diverifikasi**, bukan
+semata-mata kehadiran.
+
+Aturan inti MVP:
+
+- Kegiatan harus ditandai `rewardsEligible` sebelum berlangsung. Rapat, sosialisasi,
+  dan kegiatan nonfisik tidak menghasilkan pengajuan kontribusi.
+- Kehadiran pada kegiatan layak membuat pengajuan kontribusi, tetapi poin baru masuk
+  setelah diverifikasi oleh **Ketua RT** (Koordinator pada MVP belum diberi akses
+  verifikasi karena cakupan kewenangannya belum ditetapkan).
+- Setiap kontribusi terverifikasi bernilai tetap **2 poin**, dicatat pada ledger
+  append-only yang dapat diaudit. Poin bersifat lifetime dan tidak kedaluwarsa.
+- Badge diberikan otomatis satu kali per warga: **Relawan Aktif** (5 kegiatan),
+  **Sahabat Lingkungan** (10 kegiatan), **Pahlawan Gotong Royong** (20 kegiatan),
+  dan **Warga Konsisten** (3 kegiatan layak berturut-turut).
+- Ringkasan komunitas warga lain hanya dapat dilihat Ketua RT. Warga hanya melihat
+  poin, badge, dan riwayat miliknya. Penegakan dilakukan di backend, bukan hanya UI.
+- Katalog hadiah bersifat informatif: Jajanan Sehat (2 poin), Buah Segar (4 poin),
+  Paket Makanan Sehat (8 poin), Voucher Diskon Sembako (10 poin), dan Voucher Mitra
+  (12 poin). Belum ada transaksi penukaran; penukaran kelak tidak mengurangi total
+  poin kontribusi, dan voucher mitra bukan barang yang dibeli dengan poin.
+
+Spesifikasi bisnis terperinci ada di
+[`backend/docs/rewards-business-rules.md`](backend/docs/rewards-business-rules.md)
+dan ringkasan aturan kerjanya di `AGENTS.md` Bagian 5.6.
+
+## Arsitektur
+
+Alur selalu satu arah dan tidak ada jalan pintas ke database dari klien:
+
+```
+Flutter (frontend) → REST API Node.js/Express (backend) → PostgreSQL (database)
+                            ├─→ SMTP Brevo (OTP email)
+                            ├─→ Server storage privat (selfie absensi, bukti transfer, PDF)
+                            └─→ Kanal RSS resmi media (Antara, CNN Indonesia, Tempo)
+```
+
+Keputusan arsitektur utama:
+
+- **Frontend** memakai pola feature-first Clean Architecture
+  (`data / domain / presentation`) pada 14 fitur. Sembilan fitur telah memiliki
+  lapisan `domain` (agenda, aspiration, attendance, emergency, e_letter,
+  guest_book, inventory, news, notification); fitur auth, finance, home,
+  onboarding, dan rewards masih mengakses datasource langsung dari halaman.
+  State klien saat ini lokal per halaman; belum memakai BLoC/Cubit.
+- **Backend** berlapis `route → controller → service → policy/repository`, dengan
+  validasi request (Zod), autentikasi JWT, otorisasi berbasis peran di server,
+  dan parameterized query (`pg`).
+- **Warta Terkini** disimpan pada tabel cache `ExternalNews` yang terpisah dari
+  `News`. Backend hanya menyimpan judul, ringkasan pendek, gambar, sumber, dan
+  tautan artikel asli — isi artikel tidak disalin. Cache disegarkan berkala
+  (default 60 menit) dan saat diminta bila kedaluwarsa.
+- **Kepercayaan utama adalah verifikasi manusia**: absensi hanya bukti kehadiran;
+  poin Rewards diberikan setelah Ketua RT memverifikasi kontribusi fisik.
 
 ## Struktur repository
 
 ```
 sapu-lidi/
-├── frontend/   Flutter (feature-first) — UI dan integrasi API
-├── backend/    Node.js + Express (route > controller > service > repository)
-├── database/   Skema aktual, seed demo, migrasi PostgreSQL
-├── api/        Kontrak API (OpenAPI, contoh request/response)
-├── docs/       Bahan desain dan dokumentasi
-└── .github/    Workflow CI untuk backend dan frontend
+├── frontend/     Aplikasi Flutter — UI dan integrasi REST API
+├── backend/      REST API Node.js + Express + PostgreSQL
+│   ├── openapi/    Kontrak API (OpenAPI, contoh request/response, Postman)
+│   └── docs/       Dokumentasi proyek: arsitektur, use case, ADR, paper, presentasi
+├── database/     Skema aktual, data demo, migrasi, ERD, dan kamus data
+├── .github/      Workflow CI untuk backend dan frontend
+├── .gitignore
+├── AGENTS.md     Aturan kerja AI agent dan keputusan produk yang disepakati
+└── README.md     Dokumen ini
 ```
 
-Flutter tidak pernah berbicara langsung ke database. Alurnya selalu
-Flutter (klien) → REST API Node.js → PostgreSQL.
+Catatan: folder `.github` tetap berada di root karena GitHub hanya membaca workflow
+dari lokasi tersebut, dan `AGENTS.md` tetap di root agar aturan kerja proyek terbaca
+otomatis oleh tool pengembangan. Urutan tampilan di GitHub selalu folder dulu (urut
+abjad), baru berkas.
 
 ## Prasyarat
 
-- Flutter 3.x (stable) dengan Chrome untuk target web
-- Node.js 24.x dan npm
-- PostgreSQL 14+ (proyek ini diuji pada PostgreSQL 18)
-- Android SDK **hanya** diperlukan bila ingin build APK
+| Kebutuhan | Versi/catatan |
+|---|---|
+| Flutter | 3.x stable (Dart `>=3.3.0 <4.0.0` sesuai `frontend/pubspec.yaml`) |
+| Node.js + npm | Node.js 24.x — versi yang digunakan pada pengembangan |
+| PostgreSQL | 14+ |
+| Browser | Chrome untuk target Flutter Web |
+| Android SDK | Hanya diperlukan bila ingin build APK |
 
-## Menjalankan backend
+## Panduan menjalankan dari nol
 
-```powershell
-cd backend
-npm install
-Copy-Item .env.example .env
-# Isi DB_PASSWORD, JWT_SECRET, OTP_RESET_SECRET, OTP_HASH_SECRET,
-# dan kredensial SMTP Brevo pada .env. Jangan commit file .env.
-npm run dev
-```
-
-Health check: <http://localhost:3000/api/health>
-
-Variabel wajib: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
-`JWT_SECRET`, `OTP_RESET_SECRET`, `OTP_HASH_SECRET` (tiga secret minimal 32 karakter).
-
-## Menyiapkan database
-
-Database kosong dapat dibangun dari repository:
+### 1. Siapkan database
 
 ```powershell
 createdb -h localhost -U postgres sapulidi_db
@@ -91,46 +150,36 @@ psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snap
 psql -h localhost -U postgres -d sapulidi_db -v ON_ERROR_STOP=1 -f database/snapshots/seed-demo-data.sql
 ```
 
-Penjelasan lengkap, peta tabel, dan nilai status ada di `database/README.md`.
+`schema.sql` adalah skema aktual yang dipakai backend (23 tabel domain + tabel
+legacy `_prisma_migrations`). Penjelasan tabel, kolom, dan nilai status ada di
+[`database/README.md`](database/README.md) dan
+[`database/docs/data-dictionary.md`](database/docs/data-dictionary.md).
 
-Akun demo dari seed:
-
-| Field | Nilai |
-|---|---|
-| Nomor HP | `081200000001` |
-| Password | `DemoSapuLidi2026!` |
-
-Akun demo hanya untuk pengembangan. Jangan dipakai di produksi.
-
-### Aset dan data demo
-
-`backend/storage/` di-ignore Git, sehingga berkas bukti transfer demo harus
-disalin dari repository setelah database di-seed:
+### 2. Jalankan backend
 
 ```powershell
 cd backend
-npm run setup:demo-assets          # salin aset ke backend/storage/payments/
-npm run setup:demo-assets -- --check
+npm install
+Copy-Item .env.example .env
+# Isi nilai pada .env: DB_PASSWORD, JWT_SECRET, OTP_RESET_SECRET, OTP_HASH_SECRET,
+# dan kredensial SMTP Brevo. Jangan pernah commit file .env.
+npm run setup:demo-assets          # salin bukti transfer demo ke storage privat
+npm run dev
 ```
 
-Sebelum presentasi, geser jendela event absensi demo agar kegiatan tampak
-sedang berlangsung. Skrip hanya mengubah `mulaiAt`/`selesaiAt` satu event dan
-tidak menyentuh riwayat absensi:
+Health check: <http://localhost:3000/api/health>
 
-```powershell
-npm run demo:shift-event                                  # dry-run
-npm run demo:shift-event -- --apply                       # konfirmasi interaktif
-npm run demo:shift-event -- --start "2026-12-13T19:00:00+07:00" --duration-hours 3 --apply
-```
+Variabel wajib: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
+`JWT_SECRET`, `OTP_RESET_SECRET`, dan `OTP_HASH_SECRET` (tiga secret terakhir
+minimal 32 karakter).
 
-Untuk memeriksa/menghapus sisa data uji berpenanda `(Uji E2E)`:
+Pengaturan tambahan Warta Terkini (opsional, lihat `backend/.env.example`):
 
-```powershell
-npm run demo:cleanup-test-data          # dry-run
-npm run demo:cleanup-test-data -- --apply
-```
+- `EXTERNAL_NEWS_AUTO_REFRESH` — `true` secara default; set `false` untuk
+  mematikan penyegaran otomatis, misalnya saat pengujian tanpa internet.
+- `EXTERNAL_NEWS_REFRESH_MINUTES` — interval penyegaran, minimal 5 menit.
 
-## Menjalankan frontend
+### 3. Jalankan frontend
 
 ```powershell
 cd frontend
@@ -138,87 +187,88 @@ flutter pub get
 flutter run -d chrome --web-port 5000
 ```
 
-Default API: `http://localhost:3000/api/v1`. Ubah tanpa mengedit kode:
+Default API adalah `http://localhost:3000/api/v1`. Ubah tanpa mengedit kode melalui
+`--dart-define=API_BASE_URL=...`. Pastikan `CORS_ORIGIN` pada `backend/.env` memuat
+alamat web yang dipakai (misalnya `http://localhost:5000,http://127.0.0.1:5000`).
+
+Catatan platform:
+
+- Flutter Web berjalan di browser komputer yang sama, sehingga `localhost` menunjuk
+  ke backend lokal yang sama.
+- Pada emulator Android, `localhost` menunjuk ke emulator; gunakan `10.0.2.2`
+  sebagai host backend.
+- Pada perangkat fisik, gunakan alamat IP lokal komputer yang menjalankan backend.
+
+Untuk build APK release:
 
 ```powershell
-flutter run -d chrome --web-port 5000 --dart-define=API_BASE_URL=http://localhost:3000/api/v1
+cd frontend
+flutter build apk --release
 ```
 
-Pastikan `CORS_ORIGIN` di `backend/.env` memuat alamat web yang dipakai,
-misalnya `http://localhost:5000,http://127.0.0.1:5000`. Untuk emulator Android,
-`localhost` mengarah ke emulator, bukan komputer; gunakan `10.0.2.2` sebagai host.
+Hasil build berada di `frontend/build/app/outputs/flutter-apk/app-release.apk`.
+Penandatanganan masih memakai konfigurasi default pengembangan; keystore produksi
+belum dikonfigurasi.
 
-## Endpoint yang tersedia
+## Akun demo
 
-Base URL: `/api/v1`.
+Akun berikut berasal dari `database/snapshots/seed-demo-data.sql` dan hanya untuk
+pengembangan — jangan dipakai di produksi:
 
-| Method | Endpoint | Autentikasi | Keterangan |
-|---|---|---|---|
-| POST | `/auth/register` | - | Registrasi warga dan kirim OTP email |
-| POST | `/auth/login` | - | Login nomor HP + password |
-| POST | `/auth/otp/request` | - | Minta ulang OTP (registrasi/reset) |
-| POST | `/auth/otp/verify` | - | Verifikasi OTP; registrasi mengembalikan sesi |
-| POST | `/auth/password/reset` | - | Reset password dengan reset token |
-| GET | `/auth/me` | Bearer | Profil warga yang sedang login |
-| PATCH | `/auth/me` | Bearer | Mengubah nama tampilan profil |
-| GET | `/finance/summary` | Bearer | Kas RT, tagihan, dan riwayat pembayaran |
-| POST | `/finance/payments` | Bearer (WARGA) | Mengajukan pembayaran dengan bukti transfer (multipart) |
-| GET | `/finance/payments/pending` | Bearer (KETUA_RT/KOORDINATOR) | Antrean verifikasi pembayaran |
-| GET | `/finance/payments/{id}/proof` | Bearer | Berkas bukti transfer (pemilik/pengurus) |
-| PATCH | `/finance/payments/{id}/verify` | Bearer (KETUA_RT/KOORDINATOR) | Menerima/menolak pembayaran |
-| GET | `/finance/cash-report.pdf` | Bearer | PDF laporan kas dari data server |
-| GET | `/finance/contacts` | Bearer | Kontak pengurus keuangan dari data pengguna |
-| GET | `/guests` | Bearer | Daftar/riwayat laporan tamu sesuai peran |
-| POST | `/guests` | Bearer | Warga melaporkan kunjungan tamu |
-| PATCH | `/guests/{id}/checkout` | Bearer | Menandai tamu selesai menginap |
-| GET | `/letters/types` | Bearer | Katalog jenis surat yang tersedia |
-| GET | `/letters` | Bearer | Riwayat pengajuan surat sesuai peran |
-| POST | `/letters` | Bearer (WARGA) | Mengajukan surat baru |
-| GET | `/letters/{id}` | Bearer | Detail pengajuan surat |
-| PATCH | `/letters/{id}/status` | Bearer (KETUA_RT) | Mengubah status pengajuan (SELESAI menerbitkan PDF+QR) |
-| GET | `/letters/{id}/pdf` | Bearer | PDF surat resmi + QR (setelah disetujui) |
-| GET | `/letters/{id}/receipt.pdf` | Bearer | PDF bukti pengajuan |
-| GET | `/letters/verify/{token}` | Bearer | Verifikasi surat dari token QR |
-| GET | `/inventory/assets` | Bearer | Katalog aset dan ketersediaan |
-| GET | `/inventory/assets/{id}` | Bearer | Detail satu aset |
-| GET | `/loans` | Bearer | Riwayat peminjaman sesuai peran |
-| POST | `/loans` | Bearer (WARGA) | Mengajukan peminjaman aset |
-| PATCH | `/loans/{id}/status` | Bearer (KETUA_RT) | Memproses persetujuan/pengembalian |
-| GET | `/emergencies` | Bearer | Laporan SOS sesuai peran |
-| GET | `/emergencies/contacts` | Bearer | Kontak darurat pengurus dari data server |
-| POST | `/emergencies` | Bearer (WARGA) | Mengirim laporan SOS (rate limit 5/menit/IP) |
-| PATCH | `/emergencies/{id}/status` | Bearer (KETUA_RT/PETUGAS_KEAMANAN) | Memproses/menyelesaikan laporan SOS |
-| GET | `/events` | Bearer | Daftar kegiatan agenda (filter status/`attendanceOpen`) |
-| GET | `/events/{id}` | Bearer | Detail satu kegiatan |
-| GET | `/attendances` | Bearer | Riwayat absensi sesuai peran |
-| POST | `/attendances` | Bearer (WARGA) | Absensi multipart (selfie + GPS, geofence 100 m) |
-| GET | `/attendances/{id}/photo` | Bearer (pemilik/petugas) | Foto selfie absensi (privat, terautentikasi) |
-| GET | `/news` | Bearer | Daftar berita (filter kategori/cakupan/pencarian/status untuk pengurus) |
-| GET | `/news/external` | Bearer | Warta harian dari kanal RSS resmi media (cache `ExternalNews`) |
-| GET | `/news/{id}` | Bearer | Detail berita |
-| POST | `/news` | Bearer | Pengurus menerbitkan; warga mengajukan untuk verifikasi |
-| PUT | `/news/{id}` | Bearer | Mengubah berita sesuai kewenangan |
-| PATCH | `/news/{id}/status` | Bearer (KETUA_RT/KOORDINATOR) | Menerbitkan/menolak/menarik berita |
-| DELETE | `/news/{id}` | Bearer | Mengarsipkan berita (soft-delete) sesuai kewenangan |
-| GET | `/notifications` | Bearer | Notifikasi milik pengguna (`unreadCount` dari server) |
-| GET | `/notifications/unread-count` | Bearer | Jumlah notifikasi belum dibaca |
-| PATCH | `/notifications/read-all` | Bearer | Menandai semua notifikasi telah dibaca |
-| PATCH | `/notifications/{id}/read` | Bearer | Menandai satu notifikasi telah dibaca |
-| GET | `/aspirations` | Bearer | Daftar aspirasi + dukungan/komentar/status |
-| POST | `/aspirations` | Bearer (WARGA) | Mengajukan aspirasi |
-| GET | `/aspirations/{id}` | Bearer | Detail aspirasi + komentar |
-| PUT/DELETE | `/aspirations/{id}` | Bearer | Mengubah/mengarsipkan sesuai kewenangan |
-| POST/DELETE | `/aspirations/{id}/support` | Bearer | Dukung/batalkan dukungan (unik per warga) |
-| POST | `/aspirations/{id}/comments` | Bearer | Menambah komentar |
-| GET | `/aspirations/{id}/history` | Bearer | Riwayat perubahan status |
-| PATCH | `/aspirations/{id}/status` | Bearer (KETUA_RT) | Mengubah status dengan tanggapan/alasan |
-| GET | `/rewards/me` | Bearer | Ringkasan poin/badge, riwayat kontribusi, ledger milik sendiri |
-| GET | `/rewards/public` | Bearer (KETUA_RT) | Ringkasan komunitas warga (nama, total poin, badge, kegiatan terverifikasi) |
-| GET | `/rewards/pending` | Bearer (KETUA_RT) | Antrean verifikasi kontribusi Rewards |
-| POST | `/rewards/contributions` | Bearer (WARGA) | Membuat pengajuan kontribusi idempotent dari Attendance |
-| PATCH | `/rewards/contributions/{id}/verify` | Bearer (KETUA_RT) | Menerima (2 poin + ledger + badge) atau menolak beralasan |
+| Peran | Nomor HP | Password |
+|---|---|---|
+| Warga (Budi) | `081200000001` | `DemoSapuLidi2026!` |
+| Ketua RT | `081200000010` | `DemoSapuLidi2026!` |
+| Petugas Keamanan | `081200000011` | `DemoSapuLidi2026!` |
+| Koordinator | `081200000012` | `DemoSapuLidi2026!` |
 
-Kontrak lengkap: `api/openapi/openapi.yaml`.
+## Skrip operasional demo
+
+Seluruh skrip berada di `backend/scripts/` dan dijalankan dari folder `backend/`:
+
+| Perintah | Kegunaan |
+|---|---|
+| `npm run setup:demo-assets` / `-- --check` | Menyalin berkas bukti transfer demo dari `database/seed-assets/` ke `backend/storage/` (di luar Git); bentuk `--check` hanya memverifikasi |
+| `npm run demo:shift-event` | Dry-run peraga: menampilkan rencana menggeser jendela waktu satu event demo agar kegiatan tampak sedang berlangsung (dibutuhkan untuk uji absensi live) |
+| `npm run demo:shift-event -- --apply` | Menerapkan pergeseran `mulaiAt`/`selesaiAt` satu event; tidak mengubah riwayat absensi |
+| `npm run demo:cleanup-test-data` | Dry-run pemeriksaan sisa data uji berpenanda `(Uji E2E)` |
+| `npm run demo:cleanup-test-data -- --apply` | Menghapus data uji tersebut |
+| `npm run verify:demo` | Verifikasi cepat data/asset demo (backend harus sudah berjalan) |
+
+## Kontrak API
+
+Kontrak lengkap tersedia di **[`backend/openapi/openapi.yaml`](backend/openapi/openapi.yaml)**
+beserta isi pendukung pada folder yang sama:
+
+| Isi | Lokasi |
+|---|---|
+| Spesifikasi OpenAPI 3.0 | `backend/openapi/openapi.yaml` + `paths/` + `components/` |
+| Ringkasan modul API | `backend/openapi/docs/endpoints-overview.md` |
+| Format response, kode error, kebijakan versi, alur auth | `backend/openapi/docs/` |
+| Contoh request/response per modul | `backend/openapi/examples/` |
+| Koleksi dan environment Postman | `backend/openapi/postman/` |
+
+## Basis data
+
+| Aspek | Nilai |
+|---|---|
+| Tabel domain | 23 |
+| Foreign key | 28 |
+| Indeks (di luar primary key) | 19 |
+| Tipe ENUM | `Role`, `UserStatus` |
+| Tabel legacy | `_prisma_migrations` (sisa alat lama, tidak dipakai backend, tidak perlu ditampilkan pada ERD laporan) |
+
+Berkas penting:
+
+| Berkas | Isi |
+|---|---|
+| `database/snapshots/schema.sql` | Skema aktual PostgreSQL (termasuk tabel Rewards dan cache `ExternalNews`) |
+| `database/snapshots/seed-demo-data.sql` | Data demo fiktif: akun, kas, tagihan, agenda, berita, inventaris, surat, tamu, absensi, notifikasi |
+| `database/migrations/` | Perubahan incremental: email/verifikasi, status berita, Rewards, cache warta eksternal |
+| `database/erd/sapulidi.dbml` + `database/erd/README.md` | Sumber DBML dan spesifikasi ERD per modul |
+| `database/docs/data-dictionary.md` | Kamus seluruh tabel dan kolom |
+| `database/docs/naming-convention.md` | Konvensi penamaan tabel, kolom, constraint, indeks, migrasi, dan seed |
+| `database/legacy/schema-legacy.sql` | **Arsip desain lama — berisi `DROP TABLE`; jangan dijalankan** |
 
 ## Pengujian
 
@@ -232,31 +282,57 @@ npm test
 npm run verify:demo   # dengan backend sudah berjalan
 ```
 
-CI menjalankan keduanya pada setiap push/PR (`.github/workflows`).
+Hasil terakhir yang terverifikasi: **173 test Flutter dan 311 test backend lulus**
+tanpa kegagalan. CI pada `.github/workflows` menjalankan analisis dan suite yang
+sama untuk perubahan pada `frontend/` dan `backend/` di setiap push/PR.
 
 ## Keamanan
 
-- `.env` di-ignore dan tidak boleh di-commit.
-- Password memakai bcrypt (cost 12); OTP disimpan sebagai HMAC-SHA256.
-- OTP memiliki masa berlaku, batas percobaan, dan status consumed.
-- Semua query database memakai parameterized query.
-- Jangan menyalin data warga nyata ke seed, fixture, atau log.
+- `.env` di-ignore Git dan tidak boleh di-commit; repository hanya memuat
+  `.env.example` dengan placeholder.
+- Password di-hash dengan bcrypt; OTP disimpan sebagai hash dan memiliki masa
+  berlaku, batas percobaan, dan status consumed.
+- Seluruh query database memakai parameterized query; otorisasi peran ditegakkan
+  di backend (termasuk visibilitas ringkasan komunitas Rewards).
+- Foto selfie absensi, bukti transfer, dan PDF disimpan pada storage privat server
+  dan hanya disajikan melalui endpoint terautentikasi.
+- Jangan menyalin data warga nyata ke seed, fixture, log, atau commit.
 
 ## Batasan yang diketahui
 
-- Modul admin belum memiliki UI/API. Agenda masih read-only (belum ada
-  endpoint kelola kegiatan); perubahan jadwal event demo dilakukan lewat
-  skrip operasional, bukan dari aplikasi.
-- Deteksi mock GPS di Flutter Web tidak dapat diandalkan; flag `isMocked`
-  hanya dicatat dari perangkat dan tidak otomatis menolak absensi. Foto
-  absensi disimpan pada private storage server (bukan di database) dan
-  hanya disajikan melalui endpoint terautentikasi.
-- SOS belum memiliki push notification, WhatsApp, atau SMS. Laporan yang
-  tersimpan hanya tercatat di server dan dapat dipantau pada dashboard
-  petugas; bukan layanan tanggap darurat real-time.
-- E-Surat sudah menerbitkan PDF resmi dan QR Code setelah surat disetujui,
-  tetapi belum memakai nomor surat resmi atau tanda tangan digital.
-  Verifikasi token QR memerlukan login; belum ada endpoint verifikasi publik.
+- Modul admin belum memiliki UI/API. Agenda masih read-only: pengelolaan event
+  belum tersedia di aplikasi, sehingga perubahan jadwal event demo dilakukan
+  lewat skrip operasional.
+- Belum ada WebSocket/realtime, push notification, WhatsApp, atau SMS untuk SOS;
+  laporan tersimpan dipantau pada dashboard petugas dan bukan layanan tanggap
+  darurat real-time.
 - Belum ada refresh token, endpoint logout server, atau mekanisme pencabutan token.
-- Beberapa halaman masih menampilkan data simulasi lokal dan diberi label jelas.
-- `docs/` dan `api/` sebagian masih berupa placeholder untuk modul yang belum dibuat.
+- E-Surat menerbitkan PDF resmi dan QR setelah disetujui, tetapi belum memakai
+  nomor surat resmi atau tanda tangan digital; verifikasi token QR memerlukan login.
+- Katalog hadiah Rewards bersifat informatif; transaksi penukaran, mitra, dan
+  mekanisme klaim belum ditetapkan. Cakupan kewenangan Koordinator untuk Rewards
+  juga belum ditetapkan.
+- Deteksi mock GPS pada Flutter Web tidak dapat diandalkan; flag `isMocked` hanya
+  dicatat dan tidak otomatis menolak absensi.
+- Warta Terkini bergantung pada ketersediaan kanal RSS media; hanya metadata dan
+  tautan yang disimpan, sehingga pembaca tetap diarahkan ke situs penerbit asli.
+- Beberapa halaman masih menampilkan data simulasi lokal dan diberi label yang jelas.
+- Sebagian contoh pada `backend/openapi/examples/` masih berupa placeholder untuk
+  modul admin yang belum dibuat.
+
+## Dokumentasi
+
+| Dokumen | Isi |
+|---|---|
+| `backend/docs/03-develop/architecture/architecture-overview.md` | Arsitektur sistem, alur permintaan, keamanan, deployment, dan sumber diagram Mermaid |
+| `backend/docs/02-define/use-case-model.md` | Aktor, 39 use case, skenario rinci, dan berkas PlantUML |
+| `backend/docs/04-deliver/demo-runbook.md` | Langkah demonstrasi aplikasi |
+| `backend/docs/rewards-business-rules.md` | Spesifikasi bisnis Community Rewards |
+| `backend/docs/03-develop/adr/` | Keputusan arsitektur yang dicatat (ADR) |
+| `backend/docs/paper/` | Bahan artikel jurnal |
+| `backend/docs/presentation/slides/README.md` | Daftar gambar laporan/presentasi dan cara membuatnya |
+| `backend/openapi/openapi.yaml` | Kontrak REST API |
+| `database/erd/README.md` | Spesifikasi ERD dan diagram Mermaid per modul |
+| `database/docs/data-dictionary.md` | Kamus data seluruh tabel |
+| `AGENTS.md` | Aturan kerja pengembangan dan keputusan produk yang disepakati |
+| `backend/README.md` | Dokumentasi khusus backend |

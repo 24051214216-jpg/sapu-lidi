@@ -1,6 +1,6 @@
 // Konstanta modul Community Rewards SapuLidi.
 //
-// Nilai poin dan kriteria badge mengikuti `docs/rewards-business-rules.md`:
+// Nilai poin dan kriteria badge mengikuti `backend/docs/rewards-business-rules.md`:
 // satu kegiatan gotong royong layak yang terverifikasi bernilai tetap 2 poin.
 
 export const REWARD_POINTS_PER_CONTRIBUTION = 2;

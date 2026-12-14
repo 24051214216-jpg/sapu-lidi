@@ -2,7 +2,7 @@
 //
 // Keputusan MVP saat ini: verifikasi kontribusi hanya dilakukan Ketua RT.
 // Cakupan kewenangan Koordinator untuk Rewards belum ditetapkan pada
-// `docs/rewards-business-rules.md`, sehingga Koordinator sengaja belum
+// `backend/docs/rewards-business-rules.md`, sehingga Koordinator sengaja belum
 // diberi akses verifikasi sampai keputusan tersebut dikunci.
 
 // Ringkasan komunitas lintaswarga hanya untuk Ketua RT sesuai revisi

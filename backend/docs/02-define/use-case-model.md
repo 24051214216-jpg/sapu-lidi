@@ -2,7 +2,7 @@
 
 Dokumen ini memuat aktor, daftar use case, dan skenario rinci yang dapat langsung dipakai
 untuk menggambar **diagram use case** pada laporan. Sumber kebenaran: route dan policy pada
-`backend/src/`, kontrak `api/openapi/openapi.yaml`, serta halaman pada `frontend/lib/features/`.
+`backend/src/`, kontrak `backend/openapi/openapi.yaml`, serta halaman pada `frontend/lib/features/`.
 
 ## 1. Aktor
 
@@ -74,15 +74,15 @@ Dua berkas PlantUML siap render (tanpa perlu menggambar manual):
 
 | Berkas | Isi | Saran pemakaian |
 |---|---|---|
-| `docs/02-define/diagrams/use-case-sapulidi.puml` | Seluruh 39 use case, 5 aktor, dikelompokkan per modul | Lampiran atau gambar detail |
-| `docs/02-define/diagrams/use-case-inti.puml` | Hanya alur inti Rewards & kerja bakti | **Gambar utama pada naskah** |
+| `backend/docs/02-define/diagrams/use-case-sapulidi.puml` | Seluruh 39 use case, 5 aktor, dikelompokkan per modul | Lampiran atau gambar detail |
+| `backend/docs/02-define/diagrams/use-case-inti.puml` | Hanya alur inti Rewards & kerja bakti | **Gambar utama pada naskah** |
 
 Cara membuat gambar:
 
 1. Buka <https://www.plantuml.com/plantuml/uml/>, tempel isi berkas `.puml`, lalu unduh
    **PNG** atau **SVG**.
 2. Atau pasang ekstensi *PlantUML* di VS Code, buka berkas, tekan `Alt+D` untuk pratinjau.
-3. Simpan hasil ke `docs/presentation/slides/` dengan nama `use-case-inti.png`.
+3. Simpan hasil ke `backend/docs/presentation/slides/` dengan nama `use-case-inti.png`.
 
 Pemeriksaan cepat: setiap use case pada gambar harus memiliki aktor yang benar sesuai tabel
 Bagian 1, dan tidak boleh ada garis dari Warga ke use case verifikasi.

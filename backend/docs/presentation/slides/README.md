@@ -7,12 +7,12 @@ gambar dapat dibuat ulang kapan saja.
 
 | No | Nama berkas yang disarankan | Sumber | Cara membuat | Status |
 |---|---|---|---|---|
-| 1 | `arsitektur-sistem.png` | `docs/03-develop/architecture/architecture-overview.md` Bagian 1 | Salin blok Mermaid ke <https://mermaid.live> → PNG | Belum |
+| 1 | `arsitektur-sistem.png` | `backend/docs/03-develop/architecture/architecture-overview.md` Bagian 1 | Salin blok Mermaid ke <https://mermaid.live> → PNG | Belum |
 | 2 | `arsitektur-komponen.png` | dokumen yang sama, Bagian 2 | Mermaid Live → PNG/SVG | Belum |
 | 3 | `alur-verifikasi-rewards.png` | dokumen yang sama, Bagian 4.2 | Mermaid Live (sequence) → PNG | Belum |
 | 4 | `deployment.png` | dokumen yang sama, Bagian 6 | Mermaid Live → PNG | Belum |
-| 5 | `use-case-inti.png` | `docs/02-define/diagrams/use-case-inti.puml` | <https://www.plantuml.com/plantuml/uml/> → PNG/SVG | Belum |
-| 6 | `use-case-lengkap.png` | `docs/02-define/diagrams/use-case-sapulidi.puml` | PlantUML → PNG | Belum |
+| 5 | `use-case-inti.png` | `backend/docs/02-define/diagrams/use-case-inti.puml` | <https://www.plantuml.com/plantuml/uml/> → PNG/SVG | Belum |
+| 6 | `use-case-lengkap.png` | `backend/docs/02-define/diagrams/use-case-sapulidi.puml` | PlantUML → PNG | Belum |
 | 7 | `erd-sapulidi.png` | `database/erd/sapulidi.dbml` | <https://dbdiagram.io> → Export PNG/SVG | Belum |
 | 8 | `erd-rewards.png` | `database/erd/README.md` bagian Rewards | Mermaid Live (erDiagram) → PNG | Belum |
 | 9 | `tangkapan-beranda.png` | Aplikasi berjalan (emulator/perangkat) | Tangkap layar | Belum |
