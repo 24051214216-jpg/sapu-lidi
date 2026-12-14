@@ -141,12 +141,14 @@ class _RewardsPageState extends State<RewardsPage> {
       }
 
       var publicSummaries = const <PublicRewardSummary>[];
-      try {
-        publicSummaries = await _rewardDataSource.getPublicSummaries();
-      } catch (_) {
-        publicSummaries = const [];
+      if (_isVerifier) {
+        try {
+          publicSummaries = await _rewardDataSource.getPublicSummaries();
+        } catch (_) {
+          publicSummaries = const [];
+        }
+        if (!mounted) return;
       }
-      if (!mounted) return;
 
       setState(() {
         _myRewards = myRewards;
@@ -321,7 +323,7 @@ class _RewardsPageState extends State<RewardsPage> {
               const SizedBox(height: 15),
               _badgesCard(_myRewards!.summary),
               const SizedBox(height: 15),
-              _plannedRewardsCard(),
+              _giftCatalogCard(),
               if (_isVerifier) ...[
                 const SizedBox(height: 15),
                 _pendingCard(),
@@ -334,8 +336,10 @@ class _RewardsPageState extends State<RewardsPage> {
               _contributionsCard(_myRewards!.contributions),
               const SizedBox(height: 15),
               _ledgerCard(_myRewards!.ledger),
-              const SizedBox(height: 15),
-              _publicCard(),
+              if (_isVerifier) ...[
+                const SizedBox(height: 15),
+                _publicCard(),
+              ],
             ],
           ],
         ),
@@ -548,60 +552,198 @@ class _RewardsPageState extends State<RewardsPage> {
     );
   }
 
-  Widget _plannedRewardsCard() {
-    const plannedRewards = [
-      'Jajanan sehat',
-      'Makanan bergizi',
-      'Buah',
-      'Paket makanan sehat',
+  Widget _giftCatalogCard() {
+    const gifts = <({
+      IconData icon,
+      String name,
+      String description,
+      String category,
+      int pointsPrice,
+      bool isPartner
+    })>[
+      (
+        icon: Icons.fastfood_rounded,
+        name: 'Jajanan Sehat',
+        description: 'Contoh: susu, roti gandum, yoghurt, dan camilan sehat.',
+        category: 'Fase 2 • RT/RW',
+        pointsPrice: 2,
+        isPartner: false,
+      ),
+      (
+        icon: Icons.eco_rounded,
+        name: 'Buah Segar',
+        description: 'Contoh: apel, jeruk, pisang, dan buah musiman.',
+        category: 'Fase 2 • RT/RW',
+        pointsPrice: 4,
+        isPartner: false,
+      ),
+      (
+        icon: Icons.shopping_basket_rounded,
+        name: 'Paket Makanan Sehat',
+        description: 'Paket berisi kombinasi makanan dan bahan pangan bergizi.',
+        category: 'Fase 2 • RT/RW',
+        pointsPrice: 8,
+        isPartner: false,
+      ),
+      (
+        icon: Icons.local_offer_rounded,
+        name: 'Voucher Diskon Sembako',
+        description:
+            'Voucher diskon untuk pembelian kebutuhan pokok di toko atau mitra terdekat.',
+        category: 'Fase 3 • Butuh Mitra',
+        pointsPrice: 10,
+        isPartner: true,
+      ),
+      (
+        icon: Icons.storefront_rounded,
+        name: 'Voucher Mitra',
+        description:
+            'Contoh: voucher pembelian minyak goreng, beras, atau kebutuhan pokok lainnya dari mitra.',
+        category: 'Fase 3 • Butuh Mitra',
+        pointsPrice: 12,
+        isPartner: true,
+      ),
     ];
 
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sectionHeader(
-            'Reward yang Direncanakan (Fase 2)',
-            Icons.card_giftcard_rounded,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Jenis apresiasi yang direncanakan pada tahap berikutnya:',
-            style: _bodyStyle,
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: plannedRewards.map((label) {
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
+    return KeyedSubtree(
+      key: const Key('gift-catalog-card'),
+      child: _card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _sectionHeader(
+              'Hadiah untuk Warga',
+              Icons.card_giftcard_rounded,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Katalog apresiasi yang direncanakan untuk warga atas '
+              'kontribusi gotong royong.',
+              style: _bodyStyle,
+            ),
+            const SizedBox(height: 12),
+            for (final gift in gifts)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: _softGreen,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  label,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: _green,
+                  color: gift.isPartner
+                      ? const Color(0xFFFFFBF2)
+                      : const Color(0xFFFBFCFE),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: gift.isPartner ? const Color(0xFFF2D9AC) : _line,
                   ),
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Ambang poin per item, batas klaim, stok, dan mekanisme '
-            'pengambilan belum ditetapkan. Penukaran nantinya tidak '
-            'mengurangi total poin permanen.',
-            style: _bodyStyle,
-          ),
-        ],
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: gift.isPartner
+                            ? const Color(0xFFFFF1D6)
+                            : _softGreen,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        gift.icon,
+                        size: 22,
+                        color:
+                            gift.isPartner ? const Color(0xFF966000) : _green,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            gift.name,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: _text,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            gift.description,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              height: 1.45,
+                              color: _muted,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: gift.isPartner
+                                      ? const Color(0xFFFFF1D6)
+                                      : _softGreen,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  gift.category,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: gift.isPartner
+                                        ? const Color(0xFF966000)
+                                        : _green,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _green,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '${gift.pointsPrice} poin',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Text(
+              'Katalog ini masih berupa program hadiah yang direncanakan. '
+              'Harga penukaran sudah ditetapkan, tetapi stok dan mekanisme '
+              'pengambilan akan ditentukan kemudian. Poin tidak dikurangi '
+              'sebelum penukaran benar-benar diproses.',
+              style: _bodyStyle,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Voucher mitra memerlukan kerja sama dengan toko atau mitra '
+              'lokal; saat ini belum ada mitra yang diklaim tersedia.',
+              style: _bodyStyle,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -881,7 +1023,7 @@ class _RewardsPageState extends State<RewardsPage> {
           _sectionHeader('Ringkasan Komunitas', Icons.groups_rounded),
           const SizedBox(height: 4),
           Text(
-            'Ringkasan publik antarwarga. Daftar ini tidak disusun sebagai peringkat.',
+            'Khusus Ketua RT. Daftar ini tidak disusun sebagai peringkat.',
             style: GoogleFonts.inter(fontSize: 10, color: _muted),
           ),
           const SizedBox(height: 10),

@@ -23,11 +23,14 @@ import '../../../rewards/presentation/pages/rewards_page.dart';
 import 'home_page.dart';
 
 class MainShellPage extends StatefulWidget {
-  const MainShellPage({super.key, this.storage});
+  const MainShellPage({super.key, this.storage, this.rewardDataSource});
 
   /// Dapat diisi implementasi lain saat pengujian atau saat sesi perlu
   /// dibagikan dari halaman sebelumnya.
   final SecureStorage? storage;
+
+  /// Dapat diisi saat pengujian agar ringkasan Rewards tidak memanggil jaringan.
+  final RewardRemoteDataSource? rewardDataSource;
 
   @override
   State<MainShellPage> createState() => _MainShellPageState();
@@ -147,9 +150,9 @@ class _MainShellPageState extends State<MainShellPage> {
 
   Future<void> _loadRewardsSummary() async {
     try {
-      final rewards = await RewardRemoteDataSource(
-        DioClient.create(storage: _storage),
-      ).getMyRewards();
+      final rewards = await (widget.rewardDataSource ??
+              RewardRemoteDataSource(DioClient.create(storage: _storage)))
+          .getMyRewards();
 
       if (!mounted) return;
 
@@ -172,6 +175,96 @@ class _MainShellPageState extends State<MainShellPage> {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => RewardsPage(user: _user)),
     );
+  }
+
+  /// Badge utama untuk aksen avatar profil: tier jumlah tertinggi didahulukan.
+  RewardBadge? get _primaryBadge {
+    final badges = _rewardSummary?.badges ?? const <RewardBadge>[];
+    if (badges.isEmpty) return null;
+
+    const priority = [
+      'PAHLAWAN_GOTONG_ROYONG',
+      'SAHABAT_LINGKUNGAN',
+      'RELAWAN_AKTIF',
+      'WARGA_KONSISTEN',
+    ];
+
+    for (final key in priority) {
+      for (final badge in badges) {
+        if (badge.key == key) return badge;
+      }
+    }
+
+    return badges.first;
+  }
+
+  Color get _primaryBadgeColor {
+    return switch (_primaryBadge?.key) {
+      'PAHLAWAN_GOTONG_ROYONG' => const Color(0xFFD97706),
+      'SAHABAT_LINGKUNGAN' => const Color(0xFF0E9F6E),
+      'WARGA_KONSISTEN' => const Color(0xFF7C3AED),
+      _ => _green,
+    };
+  }
+
+  LinearGradient? get _primaryBadgeGradient {
+    return switch (_primaryBadge?.key) {
+      'PAHLAWAN_GOTONG_ROYONG' => const LinearGradient(
+          colors: [Color(0xFFFBBF24), Color(0xFFB45309)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      'SAHABAT_LINGKUNGAN' => const LinearGradient(
+          colors: [Color(0xFF00C48C), Color(0xFF006130)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      _ => null,
+    };
+  }
+
+  double get _primaryBadgeFramePadding {
+    return switch (_primaryBadge?.key) {
+      'PAHLAWAN_GOTONG_ROYONG' => 7,
+      'SAHABAT_LINGKUNGAN' => 5,
+      _ => 4,
+    };
+  }
+
+  IconData get _primaryBadgeIcon {
+    return _primaryBadge?.key == 'PAHLAWAN_GOTONG_ROYONG'
+        ? Icons.military_tech_rounded
+        : Icons.emoji_events_rounded;
+  }
+
+  Color _badgeColorForKey(String key) {
+    return switch (key) {
+      'PAHLAWAN_GOTONG_ROYONG' => const Color(0xFFD97706),
+      'SAHABAT_LINGKUNGAN' => const Color(0xFF0E9F6E),
+      'WARGA_KONSISTEN' => const Color(0xFF7C3AED),
+      _ => _green,
+    };
+  }
+
+  String _formatBadgeDate(DateTime? date) {
+    if (date == null) return '-';
+
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
   // ============================================================
@@ -432,6 +525,7 @@ class _MainShellPageState extends State<MainShellPage> {
         return HomePage(
           user: _user,
           financeSummary: _financeSummary,
+          rewardSummary: _rewardSummary,
           onNavigate: _navigateTo,
           onSos: _openSosPage,
           onOpenBerita: _openBerita,
@@ -462,6 +556,7 @@ class _MainShellPageState extends State<MainShellPage> {
         return HomePage(
           user: _user,
           financeSummary: _financeSummary,
+          rewardSummary: _rewardSummary,
           onNavigate: _navigateTo,
           onSos: _openSosPage,
           onOpenBerita: _openBerita,
@@ -547,23 +642,109 @@ class _MainShellPageState extends State<MainShellPage> {
         padding: const EdgeInsets.fromLTRB(17, 25, 17, 30),
         children: [
           Center(
-            child: Container(
-              width: 82,
-              height: 82,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8FFF0),
-                borderRadius: BorderRadius.circular(27),
-              ),
-              child: Center(
-                child: Text(
-                  initial,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
-                    color: _green,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  key: const Key('profile-avatar-frame'),
+                  padding: _primaryBadge == null
+                      ? EdgeInsets.zero
+                      : EdgeInsets.all(_primaryBadgeFramePadding),
+                  decoration: _primaryBadge == null
+                      ? null
+                      : _primaryBadgeGradient != null
+                          ? BoxDecoration(
+                              gradient: _primaryBadgeGradient,
+                              borderRadius: BorderRadius.circular(31),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: _primaryBadgeColor.withValues(
+                                      alpha: 0.28),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            )
+                          : BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(31),
+                              border: Border.all(
+                                color: _primaryBadgeColor,
+                                width: 3,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: _primaryBadgeColor.withValues(
+                                      alpha: 0.22),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                  child: Container(
+                    padding: _primaryBadgeGradient == null
+                        ? EdgeInsets.zero
+                        : const EdgeInsets.all(2),
+                    decoration: _primaryBadgeGradient == null
+                        ? null
+                        : BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(29),
+                          ),
+                    child: Container(
+                      width: 82,
+                      height: 82,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8FFF0),
+                        borderRadius: BorderRadius.circular(27),
+                      ),
+                      child: Center(
+                        child: Text(
+                          initial,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w800,
+                            color: _green,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                if (_primaryBadge != null)
+                  Positioned(
+                    right: -6,
+                    bottom: -6,
+                    child: Container(
+                      key: const Key('profile-avatar-badge-medal'),
+                      width: _primaryBadge?.key == 'PAHLAWAN_GOTONG_ROYONG'
+                          ? 34
+                          : 28,
+                      height: _primaryBadge?.key == 'PAHLAWAN_GOTONG_ROYONG'
+                          ? 34
+                          : 28,
+                      decoration: BoxDecoration(
+                        color: _primaryBadgeColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _primaryBadgeColor.withValues(alpha: 0.35),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        _primaryBadgeIcon,
+                        size: _primaryBadge?.key == 'PAHLAWAN_GOTONG_ROYONG'
+                            ? 18
+                            : 15,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 15),
@@ -576,6 +757,42 @@ class _MainShellPageState extends State<MainShellPage> {
               color: _text,
             ),
           ),
+          if (_primaryBadge != null) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: Container(
+                key: const Key('profile-primary-badge-chip'),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _primaryBadgeColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _primaryBadgeColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _primaryBadgeIcon,
+                      size: 13,
+                      color: _primaryBadgeColor,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _primaryBadge!.label,
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: _primaryBadgeColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 5),
           Text(
             'Profil Warga SapuLidi',
@@ -705,33 +922,74 @@ class _MainShellPageState extends State<MainShellPage> {
             ],
           ),
           if (summary != null && summary.badges.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: summary.badges
-                  .map(
-                    (badge) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
+            const SizedBox(height: 12),
+            Text(
+              'Badge yang diperoleh',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: _text,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final badge in summary.badges)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F8ED),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        badge.label,
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: _green,
+                        color: _badgeColorForKey(badge.key)
+                            .withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _badgeColorForKey(badge.key)
+                              .withValues(alpha: 0.35),
                         ),
                       ),
+                      child: Icon(
+                        badge.key == 'PAHLAWAN_GOTONG_ROYONG'
+                            ? Icons.military_tech_rounded
+                            : Icons.emoji_events_rounded,
+                        size: 16,
+                        color: _badgeColorForKey(badge.key),
+                      ),
                     ),
-                  )
-                  .toList(),
-            ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            badge.label,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: _text,
+                            ),
+                          ),
+                          Text(
+                            [
+                              if (badge.description != null &&
+                                  badge.description!.isNotEmpty)
+                                badge.description!,
+                              if (badge.awardedAt != null)
+                                'Diraih ${_formatBadgeDate(badge.awardedAt)}',
+                            ].join(' • '),
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              color: _muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
           const SizedBox(height: 8),
           Align(

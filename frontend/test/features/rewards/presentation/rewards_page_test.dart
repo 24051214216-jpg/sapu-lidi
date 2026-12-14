@@ -215,15 +215,76 @@ void main() {
     expect(find.text('5 dari 5 kegiatan • 10 poin'), findsOneWidget);
     expect(find.text('5 dari 10 kegiatan • 20 poin'), findsOneWidget);
     expect(find.text('5 dari 20 kegiatan • 40 poin'), findsOneWidget);
-    expect(find.text('Reward yang Direncanakan (Fase 2)'), findsOneWidget);
-    expect(find.text('Jajanan sehat'), findsOneWidget);
-    expect(find.text('Makanan bergizi'), findsOneWidget);
-    expect(find.text('Buah'), findsOneWidget);
-    expect(find.text('Paket makanan sehat'), findsOneWidget);
-    expect(find.textContaining('belum ditetapkan'), findsOneWidget);
+    final giftCatalog = find.byKey(const Key('gift-catalog-card'));
+    expect(giftCatalog, findsOneWidget);
+    expect(find.text('Hadiah untuk Warga'), findsOneWidget);
+    expect(find.text('Jajanan Sehat'), findsOneWidget);
+    expect(
+      find.text('Contoh: susu, roti gandum, yoghurt, dan camilan sehat.'),
+      findsOneWidget,
+    );
+    expect(find.text('Buah Segar'), findsOneWidget);
+    expect(
+      find.text('Contoh: apel, jeruk, pisang, dan buah musiman.'),
+      findsOneWidget,
+    );
+    expect(find.text('Paket Makanan Sehat'), findsOneWidget);
+    expect(
+      find.text(
+        'Paket berisi kombinasi makanan dan bahan pangan bergizi.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Voucher Diskon Sembako'), findsOneWidget);
+    expect(find.text('Voucher Mitra'), findsOneWidget);
+    expect(find.text('Fase 2 • RT/RW'), findsNWidgets(3));
+    expect(find.text('Fase 3 • Butuh Mitra'), findsNWidgets(2));
+    for (final price in ['2 poin', '4 poin', '8 poin', '10 poin', '12 poin']) {
+      expect(
+        find.descendant(of: giftCatalog, matching: find.text(price)),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.textContaining('Harga penukaran sudah ditetapkan'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Poin tidak dikurangi sebelum penukaran'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('belum ada mitra yang diklaim tersedia'),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: giftCatalog,
+        matching: find.byType(FilledButton),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: giftCatalog, matching: find.byType(TextButton)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: giftCatalog,
+        matching: find.byType(OutlinedButton),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: giftCatalog,
+        matching: find.byType(ElevatedButton),
+      ),
+      findsNothing,
+    );
     expect(find.text('Riwayat Kontribusi Saya'), findsOneWidget);
     expect(find.text('+2 poin'), findsOneWidget);
-    expect(find.text('Ringkasan Komunitas'), findsOneWidget);
+    expect(find.text('Ringkasan Komunitas'), findsNothing);
     expect(find.text('Absensi Layak yang Belum Diajukan'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Ajukan'));
@@ -245,6 +306,7 @@ void main() {
     );
 
     expect(find.text('Antrean Verifikasi Ketua RT'), findsOneWidget);
+    expect(find.text('Ringkasan Komunitas'), findsOneWidget);
     expect(find.text('Budi Santoso (Demo)'), findsWidgets);
 
     await tester.tap(find.text('Terima'));
@@ -308,6 +370,7 @@ void main() {
     );
 
     expect(find.text('Antrean Verifikasi Ketua RT'), findsNothing);
+    expect(find.text('Ringkasan Komunitas'), findsNothing);
     expect(find.text('Terima'), findsNothing);
     expect(find.text('Tolak'), findsNothing);
   });
