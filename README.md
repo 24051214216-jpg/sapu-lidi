@@ -1,14 +1,15 @@
 # Sapu Lidi
 
 > Super-app layanan warga RT/RW: autentikasi warga, kas & iuran, e-surat, buku tamu,
-> siaga darurat (SOS), inventaris alat, absensi kegiatan, dan warta warga.
+> siaga darurat (SOS), inventaris alat, absensi kegiatan, warta warga, serta
+> Community Rewards & Badges berbasis kontribusi kerja bakti terverifikasi.
 
 | | |
 |---|---|
 | **Nama** | Naufal Daffa Wimasurya |
 | **NIM** | 24051214216 |
 | **Mata Kuliah** | Pemrograman Aplikasi Bergerak (Tugas Akhir, individu) |
-| **Judul** | Sapu Lidi: Super-App Layanan Warga RT/RW Berbasis Flutter dan Node.js |
+| **Judul** | Sapu Lidi: Super-App Layanan Warga RT/RW Berbasis Flutter dan Node.js dengan Community Rewards & Badges |
 
 ## Status implementasi
 
@@ -26,7 +27,7 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 | Kontak darurat SOS dari data pengurus server | Berjalan |
 | Aspirasi (pengajuan, dukungan, komentar, status oleh Ketua RT) | Berjalan end-to-end |
 | Community Rewards MVP (poin gotong royong dari Attendance, ledger, badge; verifikasi Ketua RT) | Berjalan end-to-end |
-| Test otomatis | Auth + finance + buku tamu + e-surat (Flutter dan Node.js) |
+| Test otomatis | 165 test Flutter dan 302 test Node.js (auth, keuangan, buku tamu, e-surat, agenda/absensi, aspirasi, Rewards) |
 
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
 Langkah demonstrasi aplikasi ada di `docs/04-deliver/demo-runbook.md`.

@@ -150,9 +150,9 @@ kolom/tabel/index serta mengklasifikasikan Event seed demo.
 ## Pekerjaan dokumentasi yang belum selesai
 
 - `docs/data-dictionary.md`, `docs/dbeaver-connection-guide.md`, `docs/naming-convention.md`
-  masih kosong.
-- `erd/sapulidi-erd.png` dan `erd/sapulidi-erd.drawio` masih kosong. ERD dapat dibuat dari
-  16 tabel pada `snapshots/schema.sql`.
+  masih berupa file kosong (0 byte) dan perlu diisi.
+- `erd/sapulidi-erd.png` dan `erd/sapulidi-erd.drawio` juga masih kosong. ERD dapat dibuat dari
+  24 tabel dan 28 foreign key pada `snapshots/schema.sql`.
 
 ## Hubungan dengan Prisma
 
