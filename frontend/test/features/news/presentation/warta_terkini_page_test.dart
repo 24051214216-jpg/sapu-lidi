@@ -88,20 +88,26 @@ void main() {
 
     expect(find.text('Warta Terkini'), findsOneWidget);
     expect(find.text('Pemerintah Umumkan Program Baru'), findsOneWidget);
-    expect(find.text('ANTARA NEWS'), findsOneWidget);
+    // Badge sumber pada kartu + teks placeholder gambar bermerek.
+    expect(find.text('ANTARA NEWS'), findsNWidgets(2));
     expect(find.text('Baca di Antara News'), findsOneWidget);
   });
 
-  testWidgets('memfilter warta berdasarkan sumber', (tester) async {
+  testWidgets('hanya meminta lima warta teratas dan menawarkan situs media',
+      (tester) async {
     final repository = _FakeExternalNewsRepository(_feed());
 
     await _pumpWarta(tester, repository);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'CNN Indonesia'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-
-    expect(repository.lastQuery['sumber'], 'CNN Indonesia');
+    expect(repository.lastQuery['limit'], 5);
+    expect(repository.lastQuery['sumber'], isNull);
+    expect(repository.lastQuery['q'], isNull);
+    expect(find.text('5 Warta Teratas'), findsOneWidget);
+    expect(
+      find.text('Berita lainnya di situs media'),
+      findsOneWidget,
+    );
+    expect(find.text('www.cnnindonesia.com'), findsOneWidget);
   });
 
   testWidgets('menampilkan pesan saat warta gagal dimuat', (tester) async {

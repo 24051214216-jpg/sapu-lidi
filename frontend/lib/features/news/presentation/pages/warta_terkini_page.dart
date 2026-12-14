@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -33,15 +31,14 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
   static const Color muted = Color(0xFF718078);
   static const Color _red = Color(0xFFC62828);
 
-  final TextEditingController _searchController = TextEditingController();
-
-  Timer? _searchDebounce;
+  /// Layar warga hanya memuat lima warta teratas agar ringan. Berita
+  /// lainnya dibaca langsung di situs resmi masing-masing media.
+  static const int _topCount = 5;
 
   late final GetExternalNews _getExternalNews;
 
   ExternalNewsFeed? _feed;
   List<ExternalNewsSource> _sources = const [];
-  String? _selectedSource;
   bool _loading = true;
   String? _error;
 
@@ -55,20 +52,12 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
         );
     _getExternalNews = GetExternalNews(repository);
 
-    _searchController.addListener(_onSearchChanged);
     _load();
   }
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
-    _searchController.dispose();
     super.dispose();
-  }
-
-  void _onSearchChanged() {
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 400), _load);
   }
 
   Future<void> _load({bool showSpinner = true}) async {
@@ -82,13 +71,7 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
     }
 
     try {
-      final feed = await _getExternalNews(
-        sumber: _selectedSource,
-        q: _searchController.text.trim().isEmpty
-            ? null
-            : _searchController.text.trim(),
-        limit: 40,
-      );
+      final feed = await _getExternalNews(limit: _topCount);
 
       if (!mounted) return;
 
@@ -154,8 +137,12 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
       );
   }
 
-  Future<void> _openArticle(ExternalNewsArticle article) async {
-    final uri = Uri.tryParse(article.tautan);
+  Future<void> _openArticle(ExternalNewsArticle article) {
+    return _openExternalUrl(article.tautan);
+  }
+
+  Future<void> _openExternalUrl(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
 
     if (uri == null || !uri.hasScheme) {
       _showToast('Tautan berita tidak valid.');
@@ -235,9 +222,7 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(17, 16, 17, 26),
                   children: [
-                    _buildSearch(),
-                    const SizedBox(height: 12),
-                    _buildSourceFilters(),
+                    _buildTopHeading(),
                     const SizedBox(height: 12),
                     _buildCacheNote(),
                     const SizedBox(height: 13),
@@ -261,11 +246,9 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
                         icon: Icons.public_off_rounded,
                         iconColor: green,
                         title: 'Belum ada warta',
-                        message: _searchController.text.trim().isEmpty
-                            ? 'Server belum memiliki berita dari kanal RSS media. '
-                                'Coba tarik ke bawah untuk memuat ulang.'
-                            : 'Tidak ada warta yang cocok dengan pencarian atau '
-                                'sumber yang dipilih.',
+                        message:
+                            'Server belum memiliki berita dari kanal RSS media. '
+                            'Coba tarik ke bawah untuk memuat ulang.',
                       )
                     else
                       ...articles.map(
@@ -274,7 +257,9 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
                           child: _buildArticleCard(article),
                         ),
                       ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
+                    _buildMoreNews(),
+                    const SizedBox(height: 12),
                     _buildAttribution(),
                   ],
                 ),
@@ -364,76 +349,150 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
     );
   }
 
-  Widget _buildSearch() {
+  Widget _buildTopHeading() {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$_topCount Warta Teratas',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: textDark,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Berita terbaru dari kanal RSS media resmi.',
+                style: GoogleFonts.inter(
+                  fontSize: 10,
+                  color: muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Pintu keluar ke situs resmi tiap media untuk berita di luar lima
+  /// teratas, dibuka di browser/peramban eksternal perangkat.
+  Widget _buildMoreNews() {
+    final sources = _sources;
+
+    if (sources.isEmpty) return const SizedBox.shrink();
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
         border: Border.all(color: border),
       ),
-      child: TextField(
-        controller: _searchController,
-        style: GoogleFonts.inter(fontSize: 11),
-        decoration: InputDecoration(
-          hintText: 'Cari warta nasional hari ini...',
-          hintStyle: GoogleFonts.inter(
-            fontSize: 10,
-            color: Colors.grey.shade400,
-          ),
-          prefixIcon: const Icon(
-            Icons.search_rounded,
-            color: Colors.grey,
-            size: 20,
-          ),
-          suffixIcon: _searchController.text.isEmpty
-              ? null
-              : IconButton(
-                  onPressed: _searchController.clear,
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSourceFilters() {
-    final sources = _sources;
-
-    if (sources.isEmpty) return const SizedBox.shrink();
-
-    Widget chip(String? value, String label) {
-      final selected = _selectedSource == value;
-
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: selected,
-          onSelected: (_) {
-            setState(() => _selectedSource = value);
-            _load();
-          },
-          selectedColor: green,
-          backgroundColor: Colors.white,
-          labelStyle: GoogleFonts.inter(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            color: selected ? Colors.white : muted,
-          ),
-          side: BorderSide(color: selected ? green : border),
-          showCheckmark: false,
-        ),
-      );
-    }
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          chip(null, 'Semua sumber'),
-          ...sources.map((source) => chip(source.nama, source.nama)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 10),
+            child: Row(
+              children: [
+                const Icon(Icons.public_rounded, size: 17, color: green),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Berita lainnya di situs media',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Baca lebih banyak berita langsung di situs resmi '
+                        'masing-masing media.',
+                        style: GoogleFonts.inter(
+                          fontSize: 9.5,
+                          height: 1.4,
+                          color: muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (var i = 0; i < sources.length; i++) ...[
+            if (i > 0)
+              const Divider(height: 1, thickness: 1, color: Color(0xFFE5F5EB)),
+            InkWell(
+              onTap: () => _openExternalUrl(sources[i].situs),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: mint,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: border),
+                      ),
+                      child: const Icon(
+                        Icons.language_rounded,
+                        size: 17,
+                        color: green,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sources[i].nama,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            Uri.tryParse(sources[i].situs)?.host ??
+                                sources[i].situs,
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              color: muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 15,
+                      color: green,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -479,10 +538,52 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
     );
   }
 
-  Widget _buildArticleCard(ExternalNewsArticle article) {
-    final hasImage =
-        article.gambarUrl != null && article.gambarUrl!.trim().isNotEmpty;
+  Widget _buildArticleImage(ExternalNewsArticle article) {
+    final url = article.gambarUrl?.trim();
 
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      child: (url == null || url.isEmpty)
+          ? _buildImagePlaceholder(article)
+          : Image.network(
+              url,
+              height: 150,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              loadingBuilder: (_, child, progress) =>
+                  progress == null ? child : _buildImagePlaceholder(article),
+              errorBuilder: (_, __, ___) => _buildImagePlaceholder(article),
+            ),
+    );
+  }
+
+  Widget _buildImagePlaceholder(ExternalNewsArticle article) {
+    return Container(
+      height: 150,
+      width: double.infinity,
+      color: mint,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.public_rounded, size: 30, color: green),
+            const SizedBox(height: 6),
+            Text(
+              article.sumber.toUpperCase(),
+              style: GoogleFonts.inter(
+                fontSize: 9,
+                fontWeight: FontWeight.w900,
+                color: green,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildArticleCard(ExternalNewsArticle article) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(17),
@@ -497,28 +598,7 @@ class _WartaTerkiniPageState extends State<WartaTerkiniPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (hasImage)
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                  child: Image.network(
-                    article.gambarUrl!,
-                    height: 150,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      height: 90,
-                      color: mint,
-                      child: const Center(
-                        child: Icon(
-                          Icons.image_not_supported_outlined,
-                          color: green,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              _buildArticleImage(article),
               Padding(
                 padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
                 child: Column(
