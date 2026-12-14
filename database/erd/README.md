@@ -1,7 +1,7 @@
 # ERD SapuLidi — bahan gambar dan sumber render
 
 ERD di bawah diturunkan dari skema PostgreSQL aktual (`database/snapshots/schema.sql`):
-**22 tabel domain, 28 foreign key, 16 indeks, 2 tipe ENUM**.
+**23 tabel domain, 28 foreign key, 19 indeks, 2 tipe ENUM**.
 Daftar lengkap kolom ada di `database/docs/data-dictionary.md`.
 
 ## Cara membuat gambar ERD
@@ -14,7 +14,7 @@ Daftar lengkap kolom ada di `database/docs/data-dictionary.md`.
 | DBeaver | Klik kanan database `sapulidi_db` → **ER Diagram** (butuh koneksi aktif) | ERD otomatis dari database nyata |
 
 > Untuk laporan, ERD penuh hasil dbdiagram.io biasanya lebih terbaca daripada Mermaid
-> dengan 22 tabel. Mermaid di bawah berguna untuk memeriksa relasi per modul.
+> dengan 23 tabel. Mermaid di bawah berguna untuk memeriksa relasi per modul.
 
 ## ERD ringkas seluruh modul
 
@@ -122,6 +122,13 @@ erDiagram
     text judul
     text kategori
     text status
+  }
+  ExternalNews {
+    uuid id PK
+    text sumber
+    text judul
+    text tautan
+    timestamp terbitPada
   }
   Notification {
     text judul
@@ -344,7 +351,7 @@ Relasi ke modul lain:
 
 ### Informasi
 
-Berita/pengumuman warga dan notifikasi pengguna.
+Berita/pengumuman warga, cache warta media, dan notifikasi pengguna.
 
 ```mermaid
 erDiagram
@@ -354,6 +361,13 @@ erDiagram
     text judul
     text kategori
     text status
+  }
+  ExternalNews {
+    uuid id PK
+    text sumber
+    text judul
+    text tautan
+    timestamp terbitPada
   }
   Notification {
     text judul
@@ -367,6 +381,7 @@ Relasi ke modul lain:
 
 - `News.authorId` → `User.id` (garis antar-modul)
 - `Notification.userId` → `User.id` (garis antar-modul)
+- `ExternalNews` tidak memiliki foreign key; tabel cache mandiri dengan `tautan` unik.
 
 ### Layanan Warga
 
@@ -476,7 +491,7 @@ Relasi ke modul lain:
 
 ## Checklist ERD untuk laporan
 
-- [ ] 22 tabel domain tampil, termasuk 3 tabel Rewards dan 4 tabel aspirasi.
+- [ ] 23 tabel domain tampil, termasuk 3 tabel Rewards, 4 tabel aspirasi, dan cache warta media.
 - [ ] Primary key dan foreign key terlihat sebagai garis relasi, bukan hanya kolom.
 - [ ] Nama tabel/kolom sama persis dengan `schema.sql` (PascalCase/camelCase).
 - [ ] Kardinalitas 1:1 (`Attendance`→`RewardContribution`) dibedakan dari 1:N.

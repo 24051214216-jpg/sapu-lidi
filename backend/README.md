@@ -36,8 +36,8 @@ tests/                  # unit test Node.js
 
 Modul yang sudah terhubung ke API: autentikasi, profil, keuangan (termasuk
 verifikasi pembayaran dan PDF kas), buku tamu, e-surat (PDF + QR), inventaris,
-SOS, agenda, absensi, berita, notifikasi, dan aspirasi. Modul admin belum
-memiliki UI/API. Agenda masih read-only.
+SOS, agenda, absensi, berita, warta terkini dari kanal RSS media, notifikasi, dan
+aspirasi. Modul admin belum memiliki UI/API. Agenda masih read-only.
 
 ## Storage privat
 

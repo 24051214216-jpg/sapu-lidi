@@ -6,7 +6,9 @@ import {
   updateNews,
   updateNewsStatus,
 } from '../services/news.service.js';
+import { getExternalNews } from '../services/external_news.service.js';
 import { successResponse } from '../utils/api_response.js';
+import { externalNewsQuerySchema } from '../validators/external_news.validator.js';
 import {
   createNewsSchema,
   firstValidationMessage,
@@ -41,6 +43,33 @@ function parseOrFail(schema, value) {
   }
 
   return { data: result.data };
+}
+
+/**
+ * GET /api/v1/news/external
+ * Warta terkini dari kanal RSS resmi media. Terpisah dari berita RT.
+ */
+export async function externalIndex(req, res) {
+  const query = parseOrFail(externalNewsQuerySchema, req.query);
+
+  if (query.error) {
+    return res.status(400).json({ success: false, message: query.error });
+  }
+
+  try {
+    const data = await getExternalNews({
+      limit: query.data?.limit,
+      sumber: query.data?.sumber ?? null,
+      q: query.data?.q ?? null,
+    });
+
+    return successResponse(res, {
+      message: 'Warta terkini berhasil diambil.',
+      data,
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
 }
 
 /**

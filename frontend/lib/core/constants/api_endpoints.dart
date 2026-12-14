@@ -61,6 +61,7 @@ abstract final class ApiEndpoints {
 
   // Berita lingkungan.
   static const String news = '/news';
+  static const String externalNews = '/news/external';
 
   // Notifikasi warga.
   static const String notifications = '/notifications';

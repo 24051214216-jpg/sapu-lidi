@@ -194,6 +194,7 @@ Base URL: `/api/v1`.
 | POST | `/attendances` | Bearer (WARGA) | Absensi multipart (selfie + GPS, geofence 100 m) |
 | GET | `/attendances/{id}/photo` | Bearer (pemilik/petugas) | Foto selfie absensi (privat, terautentikasi) |
 | GET | `/news` | Bearer | Daftar berita (filter kategori/cakupan/pencarian/status untuk pengurus) |
+| GET | `/news/external` | Bearer | Warta harian dari kanal RSS resmi media (cache `ExternalNews`) |
 | GET | `/news/{id}` | Bearer | Detail berita |
 | POST | `/news` | Bearer | Pengurus menerbitkan; warga mengajukan untuk verifikasi |
 | PUT | `/news/{id}` | Bearer | Mengubah berita sesuai kewenangan |

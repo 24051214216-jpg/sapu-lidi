@@ -1,8 +1,31 @@
 import { env } from './config/env.config.js';
 import app from './app.js';
 import { pool } from './config/database.js';
+import { refreshExternalNews } from './services/external_news.service.js';
 
 let server;
+let externalNewsTimer;
+
+function startExternalNewsRefresh() {
+  if (!env.externalNews.autoRefresh) return;
+
+  const refresh = () => {
+    refreshExternalNews().catch((error) => {
+      console.error(
+        'Gagal menyegarkan warta terkini:',
+        error.message,
+      );
+    });
+  };
+
+  refresh();
+
+  externalNewsTimer = setInterval(
+    refresh,
+    env.externalNews.refreshMinutes * 60 * 1000,
+  );
+  externalNewsTimer.unref();
+}
 
 async function startServer() {
   try {
@@ -12,6 +35,8 @@ async function startServer() {
     console.log(' SapuLidi Backend');
     console.log('====================================');
     console.log('Database PostgreSQL berhasil terhubung.');
+
+    startExternalNewsRefresh();
 
     server = app.listen(env.port, env.host, () => {
       console.log(`Server berjalan di http://localhost:${env.port}`);
@@ -33,6 +58,10 @@ async function startServer() {
 
 async function shutdown(signal) {
   console.log(`\nMenerima ${signal}. Menghentikan server...`);
+
+  if (externalNewsTimer) {
+    clearInterval(externalNewsTimer);
+  }
 
   if (server) {
     await new Promise((resolve) => {

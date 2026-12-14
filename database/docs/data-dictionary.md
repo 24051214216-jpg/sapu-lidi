@@ -6,12 +6,12 @@ dan nilai status saat menggambar ERD atau menulis bab perancangan basis data.
 
 | Ringkasan | Nilai |
 |---|---|
-| Tabel domain | 22 |
+| Tabel domain | 23 |
 | Foreign key | 28 |
-| Indeks (di luar primary key) | 16 |
+| Indeks (di luar primary key) | 19 |
 | Tipe ENUM | `Role`, `UserStatus` |
 | Primary key | `uuid` (satu kolom `id`) pada seluruh tabel domain |
-| Penanda waktu | `createdAt`, `updatedAt`, `deletedAt` bertipe `timestamp(3)` |
+| Penanda waktu | `createdAt`, `updatedAt`, `deletedAt` bertipe `timestamp(3)`; cache `ExternalNews` memakai `timestamp with time zone` |
 | Penghapusan | Lunak (`deletedAt`) pada tabel yang membutuhkannya; tidak ada hapus fisik |
 
 > Tabel `_prisma_migrations` adalah sisa alat Prisma lama, tidak dipakai backend, dan
@@ -272,6 +272,27 @@ Notifikasi per pengguna dan status baca.
 | `id` | `uuid` | tidak | — | Primary key |
 | `userId` | `uuid` | tidak | — | FK → `User.id` |
 
+#### `ExternalNews`
+
+Cache berita harian dari kanal RSS resmi media. Terpisah dari `News` agar berita
+media tidak tercampur dengan pengumuman RT. Hanya metadata dan tautan artikel asli
+yang disimpan; isi artikel tetap berada di situs penerbit.
+
+| Kolom | Tipe | Null | Default | Catatan |
+|---|---|---|---|---|
+| `id` | `uuid` | tidak | `gen_random_uuid()` | Primary key |
+| `sumber` | `text` | tidak | - | Nama media, mis. `Antara News` |
+| `sumberUrl` | `text` | tidak | - | Situs resmi media |
+| `judul` | `text` | tidak | - | Judul berita |
+| `ringkasan` | `text` | ya | - | Ringkasan pendek dari deskripsi RSS |
+| `gambarUrl` | `text` | ya | - | URL gambar dari kanal RSS |
+| `tautan` | `text` | tidak | - | URL artikel asli; unik untuk deduplikasi |
+| `kategori` | `text` | ya | - | Kategori kanal RSS bila tersedia |
+| `terbitPada` | `timestamp with time zone` | ya | - | Waktu terbit dari RSS |
+| `diambilPada` | `timestamp with time zone` | tidak | `CURRENT_TIMESTAMP` | Waktu terakhir ditarik |
+| `createdAt` | `timestamp with time zone` | tidak | `CURRENT_TIMESTAMP` | - |
+| `updatedAt` | `timestamp with time zone` | tidak | `CURRENT_TIMESTAMP` | - |
+
 ### Layanan Warga
 
 E-surat, buku tamu, inventaris & peminjaman, serta SOS.
@@ -441,6 +462,9 @@ Jejak audit perubahan status aspirasi beserta pelaku dan alasan.
 | `RewardPointLedger` | `RewardPointLedger_eventId_idx` | `eventId` | tidak | tidak |
 | `UserBadge` | `UserBadge_userId_badgeKey_key` | `userId`, `badgeKey` | ya | tidak |
 | `UserBadge` | `UserBadge_user_awarded_idx` | `userId`, `"awardedAt"` | tidak | tidak |
+| `ExternalNews` | `ExternalNews_tautan_key` | `tautan` | ya | tidak |
+| `ExternalNews` | `ExternalNews_terbitPada_idx` | `"terbitPada"` | tidak | tidak |
+| `ExternalNews` | `ExternalNews_sumber_idx` | `sumber` | tidak | tidak |
 
 ## Daftar relasi (foreign key)
 

@@ -42,6 +42,7 @@ TableGroup "Rewards" {
 
 TableGroup "Informasi" {
   "News"
+  "ExternalNews"
   "Notification"
 }
 
@@ -275,6 +276,28 @@ Table "News" {
   "deletedAt" timestamp [null]
 
   Note: '''Berita/pengumuman dengan kategori, status terbit, dan penulis.'''
+}
+
+Table "ExternalNews" {
+  "id" uuid [pk]
+  "sumber" text
+  "sumberUrl" text
+  "judul" text
+  "ringkasan" text [null]
+  "gambarUrl" text [null]
+  "tautan" text [unique]
+  "kategori" text [null]
+  "terbitPada" timestamptz [null]
+  "diambilPada" timestamptz [default: `CURRENT_TIMESTAMP`]
+  "createdAt" timestamptz [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamptz [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    "terbitPada"
+    "sumber"
+  }
+
+  Note: '''Cache berita harian dari kanal RSS resmi media. Terpisah dari News agar berita RT tidak tercampur; hanya metadata dan tautan artikel asli yang disimpan.'''
 }
 
 Table "Notification" {

@@ -10,10 +10,10 @@ bukan desain yang pernah direncanakan.
 
 | File | Fungsi |
 |---|---|
-| `snapshots/schema.sql` | Skema aktual saat ini (termasuk tabel Rewards). Dibuat dengan `pg_dump --schema-only` dari database pengembangan. |
+| `snapshots/schema.sql` | Skema aktual saat ini (termasuk tabel Rewards dan cache warta eksternal). Dibuat dengan `pg_dump --schema-only` dari database pengembangan. |
 | `snapshots/seed-demo-data.sql` | Data demo fiktif: akun demo, kas RT, tagihan, agenda, berita, inventaris, surat, tamu, absensi, notifikasi. |
 | `seed-assets/` | Aset demo yang ikut repository (mis. bukti transfer) dan disalin ke `backend/storage/` oleh `npm run setup:demo-assets`. |
-| `migrations/` | Perubahan incremental setelah baseline (mis. kolom email dan verifikasi email). |
+| `migrations/` | Perubahan incremental setelah baseline (mis. kolom email, verifikasi email, status berita, Rewards, dan cache warta eksternal). |
 | `legacy/schema-legacy.sql` | **Arsip** desain lama 30 tabel snake_case. Berisi `DROP TABLE ... CASCADE`; **jangan dijalankan**. |
 | `erd/README.md` | Spesifikasi ERD: diagram Mermaid per modul, tabel relasi, cara membuat gambar, dan checklist untuk laporan. |
 | `erd/sapulidi.dbml` | Definisi DBML siap tempel ke <https://dbdiagram.io> untuk menghasilkan ERD penuh (PNG/SVG). |
@@ -45,6 +45,7 @@ bukan desain yang pernah direncanakan.
 | Absensi | `Attendance` | `eventId`, `userId`, `fotoSelfie`, `latitude`, `longitude` |
 | Rewards | `RewardContribution`, `RewardPointLedger`, `UserBadge` | `attendanceId` unik, `status`, `pointsAwarded`, `entryType`, `badgeKey` unik per user |
 | Berita | `News` | `authorId`, `judul`, `konten`, `kategori` |
+| Warta media | `ExternalNews` | `sumber`, `judul`, `tautan` unik, `terbitPada`, `diambilPada` |
 | Surat | `Letter` | `userId`, `jenisSurat`, `keperluan`, `status`, `qrToken` |
 | Buku tamu | `Guest` | `userId`, `namaTamu`, `nikTamu`, `tglMulai`, `tglSelesai` |
 | Inventaris | `Asset`, `AssetLoan` | `stokTotal`, `stokTersedia`, `status` peminjaman |
@@ -89,7 +90,7 @@ cd ..
 psql -h localhost -U postgres -d sapulidi_db -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';"
 ```
 
-Hasil yang benar untuk langkah 5: **23** (22 tabel domain + `_prisma_migrations`).
+Hasil yang benar untuk langkah 5: **24** (23 tabel domain + `_prisma_migrations`).
 
 Seed pembayaran demo menunjuk `demo/bukti-transfer-november.jpg`; berkas
 sumbernya ada di `database/seed-assets/payments/demo/` dan disalin ke

@@ -17,6 +17,7 @@ import '../../domain/usecases/submit_news.dart';
 import '../../domain/usecases/update_news.dart';
 import '../../domain/usecases/update_news_status.dart';
 import '../../../notification/presentation/pages/notification_list_page.dart';
+import 'warta_terkini_page.dart';
 
 class BeritaPage extends StatefulWidget {
   const BeritaPage({
@@ -1103,6 +1104,83 @@ class _BeritaPageState extends State<BeritaPage> {
     );
   }
 
+  Widget _buildWartaTerkiniBanner() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const WartaTerkiniPage(),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFE8FFF0), Color(0xFFF8FFFA)],
+            ),
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: border),
+                ),
+                child: const Icon(
+                  Icons.public_rounded,
+                  size: 19,
+                  color: green,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'WARTA TERKINI',
+                      style: GoogleFonts.inter(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        color: green,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Berita harian dari Antara, CNN Indonesia, dan Tempo',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        height: 1.35,
+                        fontWeight: FontWeight.w800,
+                        color: textDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: green,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCategoryFilters() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1687,6 +1765,8 @@ class _BeritaPageState extends State<BeritaPage> {
                   _buildSearch(),
                   const SizedBox(height: 13),
                   _buildCategoryFilters(),
+                  const SizedBox(height: 13),
+                  _buildWartaTerkiniBanner(),
                   const SizedBox(height: 14),
                   if (_loading)
                     const Padding(

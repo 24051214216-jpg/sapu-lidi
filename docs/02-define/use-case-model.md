@@ -53,7 +53,7 @@ Status: **T** = terimplementasi dan teruji, **S** = sebagian/informatif, **B** =
 | UC-26 | Verifikasi / tolak kontribusi | Ketua RT | `GET /rewards/pending`, `PATCH /rewards/contributions/{id}/verify` | T |
 | UC-27 | Lihat ringkasan komunitas | Ketua RT | `GET /rewards/public` | T |
 | UC-28 | Lihat katalog hadiah | Semua aktor | Halaman `rewards_page.dart` (tanpa endpoint penukaran) | S |
-| UC-29 | Baca berita | Semua aktor | `GET /news`, `/news/{id}` | T |
+| UC-29 | Baca berita dan warta terkini media | Semua aktor | `GET /news`, `/news/{id}`, `/news/external` | T |
 | UC-30 | Kelola & terbitkan berita | Ketua RT, Koordinator | `POST/PUT/PATCH/DELETE /news` | T |
 | UC-31 | Lihat notifikasi & tandai dibaca | Semua aktor | `GET /notifications`, `PATCH /notifications/{id}/read` | T |
 | UC-32 | Kirim laporan SOS | Warga | `POST /emergencies` (rate limit 5/menit/IP) | T |

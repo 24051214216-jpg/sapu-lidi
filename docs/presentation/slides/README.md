@@ -34,4 +34,4 @@ gambar dapat dibuat ulang kapan saja.
 | Arsitektur sistem | "Arsitektur tiga lapis SapuLidi; klien Flutter hanya berkomunikasi dengan REST API, akses basis data terbatas pada lapisan server." |
 | Alur verifikasi Rewards | "Alur absensi hingga pemberian dua poin; poin dicatat pada ledger append-only setelah verifikasi Ketua RT." |
 | Use case inti | "Use case inti penelitian: absensi kerja bakti, pengajuan kontribusi, dan verifikasi oleh Ketua RT." |
-| ERD | "ERD SapuLidi dengan 22 tabel domain dan 28 foreign key; tabel Rewards ditandai pada legenda." |
+| ERD | "ERD SapuLidi dengan 23 tabel domain dan 28 foreign key; tabel Rewards ditandai pada legenda." |

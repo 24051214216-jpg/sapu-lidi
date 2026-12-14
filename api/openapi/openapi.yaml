@@ -1282,6 +1282,71 @@ paths:
                       news: { $ref: '#/components/schemas/NewsArticle' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /news/external:
+    get:
+      tags: [Berita]
+      summary: Warta terkini dari kanal RSS media
+      description: >
+        Cache berita harian dari kanal RSS resmi Antara News, CNN Indonesia, dan
+        Tempo. Terpisah dari berita/pengumuman RT pada `/news` agar tidak
+        tercampur. Server menarik RSS secara berkala (default 60 menit) dan hanya
+        menyimpan judul, ringkasan pendek, gambar, sumber, serta tautan artikel
+        asli. Bila seluruh kanal gagal dan cache masih kosong, respons 503.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: sumber
+          schema: { type: string, maxLength: 60 }
+          description: 'Nama media persis, mis. `Antara News`.'
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 100 }
+          description: Pencarian pada judul dan ringkasan.
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 60, default: 30 }
+      responses:
+        '200':
+          description: Daftar warta terkini
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      news:
+                        type: array
+                        items: { $ref: '#/components/schemas/ExternalNewsArticle' }
+                      total: { type: integer }
+                      sumberTersedia:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            nama: { type: string }
+                            situs: { type: string, format: uri }
+                      cache:
+                        type: object
+                        properties:
+                          diperbaruiPada: { type: string, format: date-time, nullable: true }
+                          segar: { type: boolean }
+                          disegarkan: { type: boolean }
+                          gagal:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                sumber: { type: string }
+                                pesan: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503':
+          description: Cache kosong dan seluruh kanal RSS gagal dihubungi
   /news/{id}:
     get:
       tags: [Berita]
@@ -2401,6 +2466,19 @@ components:
         noRumah: { type: string, nullable: true }
         createdAt: { type: string, format: date-time, nullable: true }
         updatedAt: { type: string, format: date-time, nullable: true }
+    ExternalNewsArticle:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sumber: { type: string }
+        sumberUrl: { type: string, format: uri }
+        judul: { type: string }
+        ringkasan: { type: string, nullable: true }
+        gambarUrl: { type: string, format: uri, nullable: true }
+        tautan: { type: string, format: uri }
+        kategori: { type: string, nullable: true }
+        terbitPada: { type: string, format: date-time, nullable: true }
+        diambilPada: { type: string, format: date-time, nullable: true }
     AppNotification:
       type: object
       properties:

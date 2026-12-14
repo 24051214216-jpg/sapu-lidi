@@ -98,4 +98,13 @@ export const env = Object.freeze({
     // <backend>/storage/attendance.
     uploadDir: process.env.ATTENDANCE_UPLOAD_DIR?.trim() || '',
   },
+  externalNews: {
+    // Penyegaran otomatis cache warta terkini dari kanal RSS media.
+    // Dapat dimatikan saat pengujian atau saat server tanpa internet.
+    autoRefresh: process.env.EXTERNAL_NEWS_AUTO_REFRESH !== 'false',
+    refreshMinutes: Math.max(
+      5,
+      Number(process.env.EXTERNAL_NEWS_REFRESH_MINUTES) || 60,
+    ),
+  },
 });

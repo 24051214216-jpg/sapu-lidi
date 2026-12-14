@@ -38,6 +38,7 @@ flowchart LR
     DB[("PostgreSQL<br/>sapulidi_db")]
     Mail["SMTP Brevo<br/>email OTP"]
     Store["Storage privat<br/>selfie & bukti transfer"]
+    Rss["Kanal RSS media<br/>Antara, CNN Indonesia, Tempo"]
 
     W --> App
     K --> App
@@ -48,6 +49,7 @@ flowchart LR
     API -->|"pg Pool<br/>query berparameter"| DB
     API -->|"Nodemailer"| Mail
     API -->|"baca/tulis berkas"| Store
+    API -->|"tarik RSS berkala<br/>cache metadata berita"| Rss
 
     classDef actor fill:#E8F5EE,stroke:#006130,color:#006130
 ```
@@ -59,10 +61,15 @@ flowchart TB
     subgraph Klien["Klien Flutter (frontend/)"]
         direction TB
         UI["presentation/<br/>pages & widgets"]
+        Dom["domain/<br/>entity, usecase,<br/>kontrak repository<br/>(9 fitur)"]
+        RepoImpl["data/repositories<br/>implementasi kontrak"]
         DS["data/datasources<br/>pemanggilan HTTP"]
         MD["data/models<br/>parsing JSON"]
         Core["core/<br/>api_endpoints, dio_client,<br/>secure_storage, theme, widgets"]
-        UI --> DS
+        UI --> Dom
+        UI -->|"fitur tanpa domain"| DS
+        Dom --> RepoImpl
+        RepoImpl --> DS
         DS --> MD
         UI --> Core
         DS --> Core
@@ -84,12 +91,13 @@ flowchart TB
     end
 
     subgraph Data["Data (database/)"]
-        PG[("PostgreSQL public schema<br/>22 tabel domain + 1 legacy")]
+        PG[("PostgreSQL public schema<br/>23 tabel domain + 1 legacy")]
     end
 
     DS -->|"HTTP JSON"| R
     Repo -->|"pg Pool"| PG
     Prov -->|"SMTP"| Mail["Brevo SMTP"]
+    S -->|"tarik RSS berkala"| Rss["Kanal RSS resmi media"]
 ```
 
 ### Tanggung jawab komponen
@@ -108,14 +116,24 @@ flowchart TB
 | API | `policies` | Otorisasi berbasis peran dan kepemilikan data | `backend/src/policies/` |
 | API | `repositories` | Query SQL berparameter ke PostgreSQL | `backend/src/repositories/` |
 | API | `providers`, `utils` | Email OTP, PDF, QR, JWT, hash, geofence | `backend/src/providers/`, `backend/src/utils/` |
+| API | Warta terkini | Penarik RSS berkala, parser, deduplikasi tautan, dan cache `ExternalNews` | `backend/src/services/external_news.service.js` |
 | Data | `snapshots/schema.sql` | Definisi tabel, enum, constraint, indeks | `database/snapshots/schema.sql` |
 | Data | `snapshots/seed-demo-data.sql` | Data demo fiktif dan idempotent | `database/snapshots/seed-demo-data.sql` |
 | Data | `migrations/` | Perubahan skema incremental | `database/migrations/` |
 
-Catatan implementasi: klien memakai **state lokal (`StatefulWidget`)** per halaman dan
-lapisan `data` berupa datasource + model. Lapisan `domain` (entity, repository interface,
-usecase) dan BLoC/Cubit **belum** dipakai pada kode saat ini, sehingga dokumen ini tidak
-mengklaim penerapannya.
+Catatan implementasi: tidak ada BLoC/Cubit maupun paket state management; setiap halaman
+mengelola state dengan `StatefulWidget`. Sembilan fitur memiliki lapisan `domain`
+(entity, kontrak repository, usecase) beserta implementasi repository pada `data/`:
+agenda, aspiration, attendance, emergency, e_letter, guest_book, inventory, news, dan
+notification. Fitur lain (auth, finance, home, onboarding, rewards) memakai datasource
+langsung dari halaman tanpa lapisan domain. Fitur berita kini memiliki dua sumber terpisah:
+berita/pengumuman RT pada tabel `News` dan warta harian media pada cache `ExternalNews`.
+
+Catatan integrasi warta terkini: backend menarik kanal RSS resmi Antara News, CNN
+Indonesia, dan Tempo tanpa API key. Hanya judul, ringkasan pendek, gambar, nama sumber,
+dan tautan artikel asli yang disimpan; isi artikel tidak disalin. Cache disegarkan saat
+diminta bila lebih dari 60 menit, ditambah penyegaran otomatis berkala selama server
+berjalan. Bila seluruh kanal gagal, cache lama tetap disajikan agar halaman tidak kosong.
 
 ## 3. Struktur folder aktual
 
@@ -323,6 +341,10 @@ layanan eksternal.
 - Tidak ada push notification; notifikasi hanya tampil di dalam aplikasi.
 - Pengelolaan Event belum memiliki UI/API tulis (data kegiatan berasal dari seed/migrasi).
 - Katalog hadiah bersifat informatif; belum ada transaksi penukaran.
+- Warta terkini bergantung pada ketersediaan kanal RSS media; hanya metadata dan tautan
+  yang di-cache, sehingga pembaca tetap diarahkan ke situs penerbit asli.
 - Modul admin belum memiliki UI/API.
-- State klien masih lokal per halaman; belum memakai BLoC/Cubit maupun lapisan domain.
+- State klien masih lokal per halaman; belum memakai BLoC/Cubit atau paket state management.
+- Lapisan domain baru diterapkan pada 9 fitur; fitur auth, finance, home, onboarding, dan
+  rewards masih mengakses datasource langsung.
 - Deployment masih satu server; belum ada object storage, job queue, atau observability.

@@ -5,12 +5,12 @@
 --   pg_dump -d sapulidi_db --schema-only --no-owner --no-privileges \
 --           --schema=public -f database/snapshots/schema.sql
 --
--- 22 tabel domain dengan nama PascalCase: Asset, AssetLoan, Aspiration,
+-- 23 tabel domain dengan nama PascalCase: Asset, AssetLoan, Aspiration,
 -- AspirationSupport, AspirationComment, AspirationStatusHistory, Attendance,
--- AuthLoginChallenge, AuthOtp, CashLedger, Event, Guest, Invoice, Letter, News,
--- Notification, Payment, RewardContribution, RewardPointLedger, UserBadge,
--- SosRequest, dan User. Tabel _prisma_migrations adalah sisa alat Prisma lama
--- dan tidak dipakai backend.
+-- AuthLoginChallenge, AuthOtp, CashLedger, Event, ExternalNews, Guest, Invoice,
+-- Letter, News, Notification, Payment, RewardContribution, RewardPointLedger,
+-- UserBadge, SosRequest, dan User. Tabel _prisma_migrations adalah sisa alat
+-- Prisma lama dan tidak dipakai backend.
 --
 -- Dokumentasi turunan skema ini:
 --   - database/docs/data-dictionary.md  (kamus data per tabel/kolom)
@@ -363,6 +363,34 @@ CREATE TABLE public."News" (
     "updatedAt" timestamp(3) without time zone NOT NULL,
     "deletedAt" timestamp(3) without time zone
 );
+
+
+--
+-- Name: ExternalNews; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."ExternalNews" (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    sumber text NOT NULL,
+    "sumberUrl" text NOT NULL,
+    judul text NOT NULL,
+    ringkasan text,
+    "gambarUrl" text,
+    tautan text NOT NULL,
+    kategori text,
+    "terbitPada" timestamp with time zone,
+    "diambilPada" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "createdAt" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE ONLY public."ExternalNews"
+    ADD CONSTRAINT "ExternalNews_pkey" PRIMARY KEY (id);
+
+
+ALTER TABLE ONLY public."ExternalNews"
+    ADD CONSTRAINT "ExternalNews_tautan_key" UNIQUE (tautan);
 
 
 --
@@ -789,6 +817,8 @@ CREATE INDEX idx_auth_login_challenge_expiry ON public."AuthLoginChallenge" USIN
 --
 
 CREATE INDEX idx_auth_otp_challenge ON public."AuthOtp" USING btree ("challengeId");
+CREATE INDEX "ExternalNews_terbitPada_idx" ON public."ExternalNews" USING btree ("terbitPada" DESC);
+CREATE INDEX "ExternalNews_sumber_idx" ON public."ExternalNews" USING btree (sumber);
 
 
 --
