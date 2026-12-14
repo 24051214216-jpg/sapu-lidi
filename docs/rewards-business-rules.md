@@ -1,8 +1,8 @@
 # SapuLidi Community Rewards — Business Rules
 
 - **Status:** MVP Contribution & Badges diimplementasikan terbatas setelah instruksi eksplisit pemilik proyek.
-- **Versi:** 1.3
-- **Ruang lingkup:** Fase MVP — Contribution & Badges (tanpa katalog penukaran dan voucher).
+- **Versi:** 1.4
+- **Ruang lingkup:** Fase MVP — Contribution & Badges, termasuk katalog informatif hadiah dengan harga poin yang ditetapkan pemilik proyek (tanpa transaksi penukaran).
 - **Dokumen terkait:** `AGENTS.md`, Bagian 5.6.
 - **Catatan penting:** Verifikator MVP adalah Ketua RT. Cakupan kewenangan Koordinator untuk Rewards belum ditetapkan dan belum diberi akses verifikasi.
 
@@ -81,9 +81,9 @@ Badge merupakan pencapaian, bukan saldo poin dan bukan alat penukaran. Setiap ba
 
 ## 6. Visibilitas dan Privasi
 
-### 6.1 Ringkasan publik
+### 6.1 Ringkasan komunitas
 
-Semua warga dapat melihat ringkasan warga lain yang berisi:
+Hanya Ketua RT yang dapat melihat ringkasan warga lain yang berisi:
 
 - Nama.
 - Total poin kumulatif.
@@ -118,16 +118,22 @@ MVP **tidak** mencakup katalog penukaran reward, voucher mitra, atau kampanye ko
 
 Reward yang direncanakan:
 
-- Jajanan sehat.
-- Makanan bergizi.
-- Buah.
-- Paket makanan sehat.
+- Jajanan Sehat.
+- Buah Segar.
+- Paket Makanan Sehat.
 
-Reward makanan menggunakan poin sebagai syarat hak penukaran, tetapi penukaran **tidak mengurangi total poin kontribusi permanen**. Setiap penukaran dicatat sebagai transaksi reward terpisah untuk mencegah klaim ganda dan menjaga audit.
+Harga penukaran berikut ditetapkan oleh pemilik proyek dan ditampilkan pada katalog aplikasi:
 
-**Belum ditetapkan dan harus diputuskan sebelum Fase 2:**
+| Hadiah | Harga penukaran |
+|---|---:|
+| Jajanan Sehat | 2 poin |
+| Buah Segar | 4 poin |
+| Paket Makanan Sehat | 8 poin |
 
-- Nilai poin atau ambang kelayakan untuk setiap item.
+Harga di atas adalah ambang poin untuk hak penukaran ketika mekanisme klaim nantinya diproses. Pada tahap katalog informatif ini tidak ada tombol penukaran, transaksi hadiah, atau pengurangan poin. Penukaran nantinya dicatat sebagai transaksi reward terpisah untuk mencegah klaim ganda dan menjaga audit, sesuai ketentuan poin permanen pada Bagian 4.
+
+**Belum ditetapkan dan harus diputuskan sebelum klaim Fase 2 diproses:**
+
 - Apakah hak penukaran dapat digunakan berulang kali dan bagaimana mencegah klaim ganda.
 - Batas frekuensi penukaran per warga/per periode.
 - Stok dan mekanisme reservasi stok.
@@ -135,17 +141,22 @@ Reward makanan menggunakan poin sebagai syarat hak penukaran, tetapi penukaran *
 - Pihak yang menyetujui penukaran.
 - Status dan mekanisme pengambilan reward.
 
-Jangan membuat angka, batas, atau mekanisme sendiri.
+Jangan membuat batas atau mekanisme sendiri untuk hal yang belum ditetapkan tersebut.
 
 ### Fase 3 — Voucher mitra toko
 
 Voucher diskon kebutuhan sehari-hari (misalnya minyak goreng atau beras) direncanakan berasal dari toko sembako/toko Madura mitra.
 
-- Voucher merupakan bonus apresiasi dari RT/RW atau sponsor.
-- Voucher bukan reward yang dibeli dengan poin.
-- Penerimaan atau penggunaan voucher tidak mengurangi poin kontribusi.
+Harga/ambang poin voucher yang ditetapkan pemilik proyek:
 
-**Belum ditetapkan dan harus diputuskan sebelum Fase 3:**
+| Voucher | Harga penukaran |
+|---|---:|
+| Voucher Diskon Sembako | 10 poin |
+| Voucher Mitra | 12 poin |
+
+Harga sudah ditetapkan, tetapi ketersediaan voucher tetap mengikuti realisasi kerja sama dengan toko/mitra. Pencantuman harga pada katalog bukan klaim bahwa mitra sudah tersedia. Pada tahap katalog informatif ini tidak ada penukaran yang diproses dan poin tidak dikurangi.
+
+**Belum ditetapkan dan harus diputuskan sebelum Fase 3 diproses:**
 
 - Daftar mitra.
 - Jenis dan nilai diskon.
@@ -178,10 +189,9 @@ Daftar ini wajib diselesaikan sebelum bagian implementasi yang terkait dimulai.
 | Verifikasi | Cakupan kegiatan yang boleh diverifikasi setiap Koordinator (di luar MVP Ketua RT saja) |
 | Event | Penanganan perubahan/pembatalan Event terhadap streak dan badge |
 | Koreksi | Dampak koreksi setelah penolakan terhadap perhitungan badge/streak |
-| Reward makanan | Nilai poin/ambang kelayakan tiap item |
 | Reward makanan | Batas frekuensi dan aturan klaim berulang |
 | Reward makanan | Stok, pendanaan, persetujuan, dan pengambilan |
-| Voucher mitra | Mitra, nilai diskon, kuota, masa berlaku, kode, validasi, pendanaan |
+| Voucher mitra | Mitra, nilai diskon, kuota, masa berlaku, kode, validasi, pendanaan (harga poin sudah ditetapkan) |
 
 AI Agent harus meminta keputusan spesifik jika salah satu hal di atas diperlukan untuk menyelesaikan pekerjaan. Jangan mengisi kekosongan dengan asumsi.
 

@@ -1896,10 +1896,10 @@ paths:
   /rewards/public:
     get:
       tags: [Rewards]
-      summary: Ringkasan publik Rewards warga
+      summary: Ringkasan komunitas Rewards warga (Ketua RT)
       description: >
-        Hanya nama, total poin kumulatif, badge, dan jumlah kegiatan
-        terverifikasi yang dikembalikan.
+        Khusus Ketua RT. Hanya nama, total poin kumulatif, badge, dan
+        jumlah kegiatan terverifikasi yang dikembalikan.
       security:
         - bearerAuth: []
       parameters:
@@ -1908,7 +1908,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
       responses:
         '200':
-          description: Ringkasan publik berhasil diambil
+          description: Ringkasan komunitas berhasil diambil
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }

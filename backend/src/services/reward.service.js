@@ -210,7 +210,7 @@ export async function getMyRewards({ userId }, repository = rewardRepository) {
   };
 }
 
-/** Ringkasan publik warga untuk semua pengguna terautentikasi. */
+/** Ringkasan komunitas lintaswarga khusus Ketua RT. */
 export async function listPublicSummaries(
   { userId, role, limit = 100 },
   repository = rewardRepository,
@@ -220,7 +220,10 @@ export async function listPublicSummaries(
   }
 
   if (!canViewRewardSummaries(role)) {
-    throw new AppError('Peran kamu tidak berhak melihat ringkasan Rewards.', 403);
+    throw new AppError(
+      'Hanya Ketua RT yang dapat melihat ringkasan komunitas Rewards.',
+      403,
+    );
   }
 
   const rows = await repository.findPublicRewardSummaries(limit);

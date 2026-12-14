@@ -314,11 +314,11 @@ test('getMyRewards memetakan ringkasan, riwayat, dan ledger', async () => {
   assert.equal(result.ledger[0].points, 2);
 });
 
-test('ringkasan publik hanya memuat field publik dan badge', async () => {
+test('ringkasan komunitas hanya untuk Ketua RT dan hanya memuat field publik', async () => {
   const deps = createDependencies();
 
   const result = await listPublicSummaries(
-    { userId: OTHER_ID, role: 'WARGA' },
+    { userId: KETUA_ID, role: 'KETUA_RT' },
     deps.rewards,
   );
 
@@ -327,6 +327,23 @@ test('ringkasan publik hanya memuat field publik dan badge', async () => {
   assert.equal(result.summaries[0].totalPoints, 10);
   assert.equal(result.summaries[0].badges[0].label, 'Relawan Aktif');
   assert.equal('noHp' in result.summaries[0], false);
+
+  await assert.rejects(
+    () =>
+      listPublicSummaries(
+        { userId: OTHER_ID, role: 'WARGA' },
+        deps.rewards,
+      ),
+    (error) => error.statusCode === 403,
+  );
+  await assert.rejects(
+    () =>
+      listPublicSummaries(
+        { userId: KOORDINATOR_ID, role: 'KOORDINATOR' },
+        deps.rewards,
+      ),
+    (error) => error.statusCode === 403,
+  );
 });
 
 test('antrean pending hanya untuk Ketua RT pada MVP', async () => {

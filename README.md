@@ -200,7 +200,7 @@ Base URL: `/api/v1`.
 | GET | `/aspirations/{id}/history` | Bearer | Riwayat perubahan status |
 | PATCH | `/aspirations/{id}/status` | Bearer (KETUA_RT) | Mengubah status dengan tanggapan/alasan |
 | GET | `/rewards/me` | Bearer | Ringkasan poin/badge, riwayat kontribusi, ledger milik sendiri |
-| GET | `/rewards/public` | Bearer | Ringkasan publik warga (nama, total poin, badge, kegiatan terverifikasi) |
+| GET | `/rewards/public` | Bearer (KETUA_RT) | Ringkasan komunitas warga (nama, total poin, badge, kegiatan terverifikasi) |
 | GET | `/rewards/pending` | Bearer (KETUA_RT) | Antrean verifikasi kontribusi Rewards |
 | POST | `/rewards/contributions` | Bearer (WARGA) | Membuat pengajuan kontribusi idempotent dari Attendance |
 | PATCH | `/rewards/contributions/{id}/verify` | Bearer (KETUA_RT) | Menerima (2 poin + ledger + badge) atau menolak beralasan |

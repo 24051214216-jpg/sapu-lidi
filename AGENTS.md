@@ -322,7 +322,7 @@ Badge diberikan otomatis berdasarkan jumlah kontribusi pada kegiatan layak yang 
 Badge adalah pencapaian, bukan saldo poin dan bukan alat penukaran. Setiap badge hanya diberikan satu kali per warga. Aturan penanganan perubahan/pembatalan jadwal Event dan kontribusi yang dikoreksi BELUM DITETAPKAN; jangan menebaknya saat implementasi.
 
 E. Visibilitas dan privasi
-- Semua warga dapat melihat ringkasan publik warga lain: nama, total poin kumulatif, badge, dan jumlah kegiatan terverifikasi.
+- Ringkasan komunitas warga lain hanya dapat dilihat Ketua RT: nama, total poin kumulatif, badge, dan jumlah kegiatan terverifikasi. Warga hanya melihat ringkasan dan riwayat miliknya.
 - Rincian ledger/riwayat transaksi hanya dapat dilihat oleh pemilik akun dan pengurus yang memiliki otorisasi.
 - Otorisasi wajib ditegakkan di backend, bukan hanya dengan menyembunyikan komponen UI.
 - Jangan menampilkan data pribadi atau rincian kontribusi yang tidak diperlukan untuk ringkasan publik.
