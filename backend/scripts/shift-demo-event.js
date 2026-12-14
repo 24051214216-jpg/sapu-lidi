@@ -64,6 +64,33 @@ function formatDate(date) {
   }).format(date);
 }
 
+// Kolom "mulaiAt"/"selesaiAt" bertipe timestamp tanpa zona waktu dan seluruh
+// aplikasi memperlakukannya sebagai waktu dinding Asia/Jakarta. Karena itu
+// nilai yang ditulis ke database harus berupa string waktu dinding WIB,
+// bukan ISO UTC: mengirim toISOString() menggeser jadwal 7 jam saat dibaca
+// kembali oleh pg pada proses bertimezone WIB.
+function formatDbTimestamp(date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+
+  const value = {};
+  for (const part of parts) {
+    if (part.type !== 'literal') {
+      value[part.type] = part.value;
+    }
+  }
+
+  return `${value.year}-${value.month}-${value.day} ${value.hour}:${value.minute}:${value.second}`;
+}
+
 async function run() {
   const eventId = readOption('--event-id') ?? DEFAULT_EVENT_ID;
   const durationHours = Number(readOption('--duration-hours') ?? 4);
@@ -112,7 +139,7 @@ async function run() {
   console.log('=== Rencana pergeseran event demo ===');
   console.log(`Event      : ${event.judul}`);
   console.log(`ID         : ${event.id}`);
-  console.log(`Sekarang   : ${formatDate(event.mulaiAt)}`);
+  console.log(`Jadwal kini : ${formatDate(event.mulaiAt)}`);
   console.log(`             s.d. ${formatDate(event.selesaiAt)}`);
   console.log('');
   console.log(`Diusulkan  : ${formatDate(start)}`);
@@ -157,7 +184,7 @@ async function run() {
             "updatedAt" = NOW()
       WHERE id = $1
       RETURNING id, judul, "mulaiAt", "selesaiAt"`,
-    [eventId, start.toISOString(), end.toISOString()],
+    [eventId, formatDbTimestamp(start), formatDbTimestamp(end)],
   );
 
   const row = updated.rows[0];
