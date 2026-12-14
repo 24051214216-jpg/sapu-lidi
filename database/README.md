@@ -15,7 +15,11 @@ bukan desain yang pernah direncanakan.
 | `seed-assets/` | Aset demo yang ikut repository (mis. bukti transfer) dan disalin ke `backend/storage/` oleh `npm run setup:demo-assets`. |
 | `migrations/` | Perubahan incremental setelah baseline (mis. kolom email dan verifikasi email). |
 | `legacy/schema-legacy.sql` | **Arsip** desain lama 30 tabel snake_case. Berisi `DROP TABLE ... CASCADE`; **jangan dijalankan**. |
-| `docs/`, `erd/` | Masih kosong; lihat bagian "Pekerjaan dokumentasi". |
+| `erd/README.md` | Spesifikasi ERD: diagram Mermaid per modul, tabel relasi, cara membuat gambar, dan checklist untuk laporan. |
+| `erd/sapulidi.dbml` | Definisi DBML siap tempel ke <https://dbdiagram.io> untuk menghasilkan ERD penuh (PNG/SVG). |
+| `docs/data-dictionary.md` | Kamus data lengkap: kolom, tipe, nullability, default, indeks, dan daftar relasi. |
+| `docs/naming-convention.md` | Konvensi penamaan tabel, kolom, constraint, indeks, migrasi, dan seed. |
+| `docs/dbeaver-connection-guide.md` | Panduan koneksi DBeaver (belum diisi). |
 
 ## Kondisi aktual
 
@@ -85,7 +89,7 @@ cd ..
 psql -h localhost -U postgres -d sapulidi_db -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';"
 ```
 
-Hasil yang benar untuk langkah 5: **16**.
+Hasil yang benar untuk langkah 5: **23** (22 tabel domain + `_prisma_migrations`).
 
 Seed pembayaran demo menunjuk `demo/bukti-transfer-november.jpg`; berkas
 sumbernya ada di `database/seed-assets/payments/demo/` dan disalin ke
@@ -147,12 +151,21 @@ kolom/tabel/index serta mengklasifikasikan Event seed demo.
 - Jangan menyimpan kredensial database di repository; gunakan `backend/.env`
   (sudah di-ignore) dan `backend/.env.example` untuk contoh.
 
-## Pekerjaan dokumentasi yang belum selesai
+## Dokumentasi yang tersedia dan yang belum
 
-- `docs/data-dictionary.md`, `docs/dbeaver-connection-guide.md`, `docs/naming-convention.md`
-  masih berupa file kosong (0 byte) dan perlu diisi.
-- `erd/sapulidi-erd.png` dan `erd/sapulidi-erd.drawio` juga masih kosong. ERD dapat dibuat dari
-  24 tabel dan 28 foreign key pada `snapshots/schema.sql`.
+Sudah tersedia:
+
+- `erd/README.md` — spesifikasi ERD, diagram Mermaid per modul, kardinalitas, dan checklist.
+- `erd/sapulidi.dbml` — sumber DBML untuk dbdiagram.io (ekspor PNG/SVG).
+- `docs/data-dictionary.md` — kamus data seluruh tabel dan kolom.
+- `docs/naming-convention.md` — aturan penamaan dan indeks unik penting.
+
+Belum selesai:
+
+- `docs/dbeaver-connection-guide.md` masih kosong.
+- `erd/sapulidi-erd.png` dan `erd/sapulidi-erd.drawio` masih kosong. Hasil ekspor ERD
+  (dbdiagram.io atau DBeaver) dapat disimpan ke nama berkas tersebut agar laporan dan
+  repository memakai gambar yang sama.
 
 ## Hubungan dengan Prisma
 

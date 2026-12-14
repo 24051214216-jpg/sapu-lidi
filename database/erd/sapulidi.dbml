@@ -1,0 +1,424 @@
+// SapuLidi — skema PostgreSQL (schema public)
+// Sumber: database/snapshots/schema.sql
+// Cara pakai: buka https://dbdiagram.io, tempel seluruh isi file ini,
+// lalu Export > PNG/SVG untuk gambar ERD pada laporan.
+
+Enum "Role" {
+  WARGA
+  KOORDINATOR
+  BENDAHARA
+  KETUA_RT
+  PETUGAS_KEAMANAN
+}
+
+Enum "UserStatus" {
+  PENDING
+  AKTIF
+  DITOLAK
+}
+
+TableGroup "Akun & Akses" {
+  "User"
+  "AuthOtp"
+  "AuthLoginChallenge"
+}
+
+TableGroup "Keuangan" {
+  "CashLedger"
+  "Invoice"
+  "Payment"
+}
+
+TableGroup "Agenda" {
+  "Event"
+  "Attendance"
+}
+
+TableGroup "Rewards" {
+  "RewardContribution"
+  "RewardPointLedger"
+  "UserBadge"
+}
+
+TableGroup "Informasi" {
+  "News"
+  "Notification"
+}
+
+TableGroup "Layanan Warga" {
+  "Letter"
+  "Guest"
+  "Asset"
+  "AssetLoan"
+  "SosRequest"
+}
+
+TableGroup "Aspirasi" {
+  "Aspiration"
+  "AspirationSupport"
+  "AspirationComment"
+  "AspirationStatusHistory"
+}
+
+Table "Asset" {
+  "namaAset" text
+  "kondisi" text [default: `'BAIK'`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "deletedAt" timestamp [null]
+  "kategori" text
+  "stokTersedia" integer
+  "stokTotal" integer
+  "updatedAt" timestamp
+  "id" uuid [pk]
+
+  Note: '''Inventaris peralatan RT: stok total, stok tersedia, kondisi, dan kategori.'''
+}
+
+Table "AssetLoan" {
+  "status" text [default: `'DIAJUKAN'`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "deletedAt" timestamp [null]
+  "jumlahPinjam" integer
+  "tanggalMulai" timestamp
+  "tanggalSelesai" timestamp
+  "updatedAt" timestamp
+  "userId" uuid
+  "id" uuid [pk]
+  "assetId" uuid
+
+  Note: '''Peminjaman aset oleh warga beserta status persetujuan/pengembalian.'''
+}
+
+Table "Aspiration" {
+  "id" uuid [pk]
+  "userId" uuid
+  "judul" text
+  "isi" text
+  "kategori" text
+  "status" text [default: `'DIAJUKAN'`]
+  "gambarUrl" text [null]
+  "gambarCaption" text [null]
+  "tanggapan" text [null]
+  "tanggapanOleh" text [null]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamp
+  "deletedAt" timestamp [null]
+
+  Note: '''Aspirasi warga: judul, isi, kategori, status, dan tanggapan pengurus.'''
+}
+
+Table "AspirationSupport" {
+  "id" uuid [pk]
+  "aspirationId" uuid
+  "userId" uuid
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+
+  Note: '''Dukungan warga terhadap aspirasi; unik per aspirasi + warga.'''
+}
+
+Table "AspirationComment" {
+  "id" uuid [pk]
+  "aspirationId" uuid
+  "userId" uuid
+  "isi" text
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+
+  Note: '''Komentar warga pada aspirasi.'''
+}
+
+Table "AspirationStatusHistory" {
+  "id" uuid [pk]
+  "aspirationId" uuid
+  "fromStatus" text [null]
+  "toStatus" text
+  "changedBy" uuid
+  "alasan" text [null]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+
+  Note: '''Jejak audit perubahan status aspirasi beserta pelaku dan alasan.'''
+}
+
+Table "Attendance" {
+  "waktuAbsen" timestamp [default: `CURRENT_TIMESTAMP`]
+  "fotoSelfie" text
+  "isMocked" boolean [default: `false`]
+  "latitude" float
+  "longitude" float
+  "id" uuid [pk]
+  "eventId" uuid
+  "userId" uuid
+
+  indexes {
+    ("userId", "eventId") [unique]
+  }
+
+  Note: '''Absensi warga pada satu Event: selfie privat, koordinat GPS, penanda GPS mock.'''
+}
+
+Table "AuthLoginChallenge" {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "userId" uuid
+  "noHp" text
+  "expiresAt" timestamp
+  "consumedAt" timestamp [null]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+
+  Note: '''Sisa alur login OTP lama. Tidak dipakai backend saat ini; dipertahankan agar riwayat skema utuh.'''
+}
+
+Table "AuthOtp" {
+  "id" uuid [pk]
+  "noHp" text
+  "purpose" varchar(30)
+  "otpHash" text
+  "expiresAt" timestamp
+  "consumedAt" timestamp [null]
+  "attempts" integer [default: `0`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "challengeId" uuid [null]
+
+  indexes {
+    "expiresAt"
+    ("noHp", "purpose")
+  }
+
+  Note: '''Kode OTP email untuk registrasi dan reset password (hash, masa berlaku, batas percobaan, waktu konsumsi).'''
+}
+
+Table "CashLedger" {
+  "tanggal" timestamp [default: `CURRENT_TIMESTAMP`]
+  "jumlah" numeric(12,2)
+  "keterangan" text
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "deletedAt" timestamp [null]
+  "id" uuid [pk]
+  "tipe" text
+
+  Note: '''Mutasi kas RT (MASUK/KELUAR) beserta referensi sumber transaksi.'''
+}
+
+Table "Event" {
+  "judul" text
+  "deskripsi" text
+  "mulaiAt" timestamp
+  "selesaiAt" timestamp
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamp
+  "deletedAt" timestamp [null]
+  "latitude" float [null]
+  "lokasi" text
+  "longitude" float [null]
+  "rewardsEligible" boolean [default: `false`]
+  "id" uuid [pk]
+
+  Note: '''Agenda kegiatan lingkungan, termasuk jendela absensi, koordinat lokasi, dan penanda kelayakan Rewards.'''
+}
+
+Table "Guest" {
+  "id" uuid [pk]
+  "userId" uuid
+  "namaTamu" text
+  "nikTamu" text
+  "hubungan" text
+  "tglMulai" timestamp
+  "tglSelesai" timestamp
+  "status" text [default: `'MENGINAP'`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "deletedAt" timestamp [null]
+
+  Note: '''Laporan kunjungan tamu (buku tamu) beserta periode menginap.'''
+}
+
+Table "Invoice" {
+  "status" text [default: `'BELUM_BAYAR'`]
+  "bulan" integer
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "deletedAt" timestamp [null]
+  "tahun" integer
+  "totalTagihan" numeric(12,2)
+  "updatedAt" timestamp
+  "userId" uuid
+  "id" uuid [pk]
+
+  Note: '''Tagihan iuran warga per bulan/tahun, termasuk status dan total tagihan.'''
+}
+
+Table "Letter" {
+  "id" uuid [pk]
+  "userId" uuid
+  "jenisSurat" text
+  "keperluan" text
+  "status" text [default: `'PENDING'`]
+  "qrToken" text [unique, null]
+  "filePdf" text [null]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamp
+  "deletedAt" timestamp [null]
+
+  indexes {
+    "qrToken" [unique]
+  }
+
+  Note: '''Pengajuan surat warga: jenis, keperluan, status, token QR verifikasi, dan berkas PDF.'''
+}
+
+Table "News" {
+  "id" uuid [pk]
+  "authorId" uuid
+  "judul" text
+  "konten" text
+  "kategori" text
+  "gambarUrl" text [null]
+  "status" text [default: `'TERBIT'`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamp
+  "deletedAt" timestamp [null]
+
+  Note: '''Berita/pengumuman dengan kategori, status terbit, dan penulis.'''
+}
+
+Table "Notification" {
+  "judul" text
+  "pesan" text
+  "isRead" boolean [default: `false`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "id" uuid [pk]
+  "userId" uuid
+
+  Note: '''Notifikasi per pengguna dan status baca.'''
+}
+
+Table "Payment" {
+  "status" text [default: `'PENDING'`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "buktiTransfer" text
+  "deletedAt" timestamp [null]
+  "jumlah" numeric(12,2)
+  "id" uuid [pk]
+  "invoiceId" uuid
+  "userId" uuid
+
+  Note: '''Pembayaran tagihan: nominal, bukti transfer, status verifikasi, dan pemilik pembayaran.'''
+}
+
+Table "RewardContribution" {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "attendanceId" uuid [unique]
+  "userId" uuid
+  "eventId" uuid
+  "status" text [default: `'PENDING'`]
+  "pointsAwarded" integer [default: `0`]
+  "decisionReason" text [null]
+  "verifiedBy" uuid [null]
+  "verifiedAt" timestamp [null]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamp [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    "attendanceId" [unique]
+    "eventId"
+  }
+
+  Note: '''Pengajuan kontribusi kerja bakti dari satu Attendance; diverifikasi atau ditolak Ketua RT.'''
+}
+
+Table "RewardPointLedger" {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "contributionId" uuid
+  "userId" uuid
+  "eventId" uuid
+  "entryType" text [default: `'EARNED'`]
+  "points" integer
+  "description" text
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    ("contributionId", "entryType") [unique]
+    "eventId"
+  }
+
+  Note: '''Ledger poin append-only: setiap baris mencatat penambahan poin dan kontribusi sumbernya.'''
+}
+
+Table "UserBadge" {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "userId" uuid
+  "badgeKey" text
+  "contributionId" uuid [null]
+  "awardedAt" timestamp [default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    ("userId", "badgeKey") [unique]
+  }
+
+  Note: '''Badge yang telah diraih warga. Satu badgeKey hanya diberikan satu kali per warga.'''
+}
+
+Table "SosRequest" {
+  "id" uuid [pk]
+  "userId" uuid
+  "kategori" text
+  "latitude" float
+  "longitude" float
+  "status" text [default: `'MENUNGGU'`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamp
+
+  Note: '''Laporan darurat (SOS) warga: kategori, lokasi, dan status penanganan.'''
+}
+
+Table "User" {
+  "nama" text
+  "noHp" text [unique]
+  "password" text
+  "role" "Role" [default: `'WARGA'`]
+  "status" "UserStatus" [default: `'PENDING'`]
+  "createdAt" timestamp [default: `CURRENT_TIMESTAMP`]
+  "updatedAt" timestamp
+  "blokRumah" text [null]
+  "deletedAt" timestamp [null]
+  "fotoProfil" text [null]
+  "nik" varchar(16) [unique, null]
+  "noRumah" text [null]
+  "rt" text [null, default: `'05'`]
+  "rw" text [null, default: `'08'`]
+  "id" uuid [pk]
+  "email" text [null]
+  "emailVerifiedAt" timestamptz [null]
+
+  indexes {
+    "nik" [unique]
+    "noHp" [unique]
+  }
+
+  Note: '''Akun warga dan pengurus: identitas, kontak, password hash, peran, status, dan blok/nomor rumah.'''
+}
+
+Ref: "AssetLoan"."assetId" > "Asset"."id"
+Ref: "AssetLoan"."userId" > "User"."id"
+Ref: "Aspiration"."userId" > "User"."id"
+Ref: "AspirationSupport"."aspirationId" > "Aspiration"."id"
+Ref: "AspirationSupport"."userId" > "User"."id"
+Ref: "AspirationComment"."aspirationId" > "Aspiration"."id"
+Ref: "AspirationComment"."userId" > "User"."id"
+Ref: "AspirationStatusHistory"."aspirationId" > "Aspiration"."id"
+Ref: "AspirationStatusHistory"."changedBy" > "User"."id"
+Ref: "Attendance"."eventId" > "Event"."id"
+Ref: "Attendance"."userId" > "User"."id"
+Ref: "Guest"."userId" > "User"."id"
+Ref: "Invoice"."userId" > "User"."id"
+Ref: "Letter"."userId" > "User"."id"
+Ref: "News"."authorId" > "User"."id"
+Ref: "Notification"."userId" > "User"."id"
+Ref: "Payment"."invoiceId" > "Invoice"."id"
+Ref: "Payment"."userId" > "User"."id"
+Ref: "RewardContribution"."attendanceId" - "Attendance"."id"
+Ref: "RewardContribution"."userId" > "User"."id"
+Ref: "RewardContribution"."eventId" > "Event"."id"
+Ref: "RewardContribution"."verifiedBy" > "User"."id"
+Ref: "RewardPointLedger"."contributionId" > "RewardContribution"."id"
+Ref: "RewardPointLedger"."userId" > "User"."id"
+Ref: "RewardPointLedger"."eventId" > "Event"."id"
+Ref: "UserBadge"."userId" > "User"."id"
+Ref: "UserBadge"."contributionId" > "RewardContribution"."id"
+Ref: "SosRequest"."userId" > "User"."id"

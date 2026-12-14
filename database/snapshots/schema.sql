@@ -5,9 +5,17 @@
 --   pg_dump -d sapulidi_db --schema-only --no-owner --no-privileges \
 --           --schema=public -f database/snapshots/schema.sql
 --
--- 16 tabel dengan nama PascalCase: Asset, AssetLoan, Attendance,
--- AuthLoginChallenge, AuthOtp, CashLedger, Event, Guest, Invoice, Letter,
--- News, Notification, Payment, SosRequest, User, dan _prisma_migrations.
+-- 22 tabel domain dengan nama PascalCase: Asset, AssetLoan, Aspiration,
+-- AspirationSupport, AspirationComment, AspirationStatusHistory, Attendance,
+-- AuthLoginChallenge, AuthOtp, CashLedger, Event, Guest, Invoice, Letter, News,
+-- Notification, Payment, RewardContribution, RewardPointLedger, UserBadge,
+-- SosRequest, dan User. Tabel _prisma_migrations adalah sisa alat Prisma lama
+-- dan tidak dipakai backend.
+--
+-- Dokumentasi turunan skema ini:
+--   - database/docs/data-dictionary.md  (kamus data per tabel/kolom)
+--   - database/docs/naming-convention.md (konvensi penamaan)
+--   - database/erd/README.md + sapulidi.dbml (ERD dan sumber gambar)
 --
 -- Cara memakai:
 --   1. Buat database kosong:  createdb sapulidi_db
