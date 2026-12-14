@@ -437,7 +437,7 @@ VALUES (
   '51111111-1111-4111-8111-111111111101',
   '11111111-1111-4111-8111-111111111111',
   NOW() - INTERVAL '30 days',
-  'demo/selfie-kerja-bakti.jpg',
+  'selfie-kerja-bakti.jpg',
   -6.1944000,
   106.8229000,
   TRUE
