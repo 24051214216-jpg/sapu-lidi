@@ -1,0 +1,202 @@
+@startuml use-case-sapulidi
+' Diagram use case lengkap SapuLidi (kondisi implementasi saat ini)
+' Render: https://www.plantuml.com/plantuml/uml/  atau ekstensi PlantUML di VS Code
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam defaultFontName "Plus Jakarta Sans"
+
+actor "Warga" as W
+actor "Ketua RT" as K
+actor "Koordinator" as Ko
+actor "Petugas Keamanan" as P
+actor "Layanan Email\n(Brevo SMTP)" as MAIL
+
+package "Akun & Sesi" {
+  usecase "Registrasi + verifikasi OTP email" as UC01
+  usecase "Login nomor HP + password" as UC02
+  usecase "Reset password lewat OTP" as UC03
+  usecase "Lihat & ubah profil sendiri" as UC04
+  usecase "Logout / hapus sesi" as UC05
+}
+
+package "Keuangan" {
+  usecase "Lihat kas, tagihan, riwayat" as UC06
+  usecase "Unggah bukti pembayaran" as UC07
+  usecase "Verifikasi pembayaran" as UC08
+  usecase "Unduh laporan kas PDF" as UC09
+}
+
+package "E-Surat" {
+  usecase "Ajukan surat" as UC10
+  usecase "Lihat riwayat & detail surat" as UC11
+  usecase "Proses status & terbitkan PDF+QR" as UC12
+  usecase "Unduh PDF surat / bukti" as UC13
+  usecase "Verifikasi surat lewat token QR" as UC14
+}
+
+package "Buku Tamu" {
+  usecase "Lapor kunjungan tamu" as UC15
+  usecase "Tandai tamu selesai" as UC16
+}
+
+package "Inventaris" {
+  usecase "Lihat katalog aset" as UC17
+  usecase "Ajukan peminjaman aset" as UC18
+  usecase "Proses peminjaman & pengembalian" as UC19
+}
+
+package "Agenda & Absensi" {
+  usecase "Lihat agenda kegiatan" as UC20
+  usecase "Absensi selfie + GPS" as UC21
+  usecase "Lihat riwayat absensi" as UC22
+  usecase "Lihat foto selfie absensi" as UC23
+}
+
+package "Community Rewards" {
+  usecase "Lihat poin, badge, riwayat sendiri" as UC24
+  usecase "Ajukan kontribusi kerja bakti" as UC25
+  usecase "Verifikasi / tolak kontribusi" as UC26
+  usecase "Lihat ringkasan komunitas" as UC27
+  usecase "Lihat katalog hadiah (informatif)" as UC28
+}
+
+package "Berita & Notifikasi" {
+  usecase "Baca berita" as UC29
+  usecase "Kelola & terbitkan berita" as UC30
+  usecase "Lihat notifikasi & tandai dibaca" as UC31
+}
+
+package "Siaga Darurat (SOS)" {
+  usecase "Kirim laporan SOS" as UC32
+  usecase "Tangani status laporan SOS" as UC33
+  usecase "Lihat kontak darurat" as UC34
+}
+
+package "Aspirasi" {
+  usecase "Ajukan aspirasi" as UC35
+  usecase "Dukung & komentari aspirasi" as UC36
+  usecase "Ubah status aspirasi" as UC37
+  usecase "Lihat riwayat status" as UC38
+}
+
+package "Panduan" {
+  usecase "Baca panduan warga" as UC39
+}
+
+' --- Warga
+W --> UC01
+W --> UC02
+W --> UC03
+W --> UC04
+W --> UC05
+W --> UC06
+W --> UC07
+W --> UC09
+W --> UC10
+W --> UC11
+W --> UC13
+W --> UC14
+W --> UC15
+W --> UC17
+W --> UC18
+W --> UC20
+W --> UC21
+W --> UC22
+W --> UC23
+W --> UC24
+W --> UC25
+W --> UC28
+W --> UC29
+W --> UC31
+W --> UC32
+W --> UC34
+W --> UC35
+W --> UC36
+W --> UC38
+W --> UC39
+
+' --- Ketua RT
+K --> UC02
+K --> UC04
+K --> UC05
+K --> UC06
+K --> UC08
+K --> UC09
+K --> UC11
+K --> UC12
+K --> UC13
+K --> UC14
+K --> UC17
+K --> UC19
+K --> UC20
+K --> UC22
+K --> UC23
+K --> UC24
+K --> UC26
+K --> UC27
+K --> UC28
+K --> UC29
+K --> UC30
+K --> UC31
+K --> UC33
+K --> UC34
+K --> UC37
+K --> UC38
+K --> UC39
+
+' --- Koordinator
+Ko --> UC02
+Ko --> UC04
+Ko --> UC05
+Ko --> UC06
+Ko --> UC08
+Ko --> UC09
+Ko --> UC11
+Ko --> UC13
+Ko --> UC14
+Ko --> UC17
+Ko --> UC19
+Ko --> UC20
+Ko --> UC22
+Ko --> UC23
+Ko --> UC24
+Ko --> UC28
+Ko --> UC29
+Ko --> UC30
+Ko --> UC31
+Ko --> UC34
+Ko --> UC38
+Ko --> UC39
+
+' --- Petugas Keamanan
+P --> UC02
+P --> UC04
+P --> UC05
+P --> UC20
+P --> UC22
+P --> UC23
+P --> UC24
+P --> UC28
+P --> UC29
+P --> UC31
+P --> UC32
+P --> UC33
+P --> UC34
+P --> UC39
+
+' --- Layanan email sebagai aktor pendukung OTP
+UC01 --> MAIL
+UC03 --> MAIL
+
+note bottom of UC28
+  Katalog hadiah hanya menampilkan harga poin.
+  Belum ada tombol atau transaksi penukaran.
+end note
+
+note bottom of UC26
+  Verifikator MVP: Ketua RT.
+  Koordinator belum diberi akses.
+end note
+@enduml

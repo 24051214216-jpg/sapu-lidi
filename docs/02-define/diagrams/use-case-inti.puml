@@ -1,0 +1,52 @@
+@startuml use-case-inti
+' Diagram use case inti penelitian (Rewards & kerja bakti)
+' Versi ringkas ini disarankan untuk gambar pada naskah artikel.
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+
+actor "Warga" as W
+actor "Ketua RT" as K
+actor "Layanan Email\n(Brevo SMTP)" as MAIL
+
+rectangle "SapuLidi" {
+  usecase "Registrasi & verifikasi email" as U1
+  usecase "Login" as U2
+  usecase "Melihat agenda kerja bakti" as U3
+  usecase "Absensi selfie + GPS" as U4
+  usecase "Mengajukan kontribusi" as U5
+  usecase "Memverifikasi kontribusi" as U6
+  usecase "Menerima poin & badge" as U7
+  usecase "Melihat riwayat kontribusi" as U8
+  usecase "Melihat ringkasan komunitas" as U9
+}
+
+W --> U1
+W --> U2
+W --> U3
+W --> U4
+W --> U5
+W --> U8
+
+K --> U2
+K --> U6
+K --> U9
+
+U1 --> MAIL
+U4 ..> U5 : <<include>>
+U5 ..> U2 : <<include>>
+U6 ..> U7 : <<include>>
+U7 --> W
+
+note right of U4
+  Syarat: berada dalam radius 100 m,
+  dalam jendela kegiatan, dan belum
+  absen pada kegiatan yang sama.
+end note
+
+note right of U6
+  Hanya Ketua RT (MVP).
+  Menerima = 2 poin pada ledger
+  append-only + evaluasi badge.
+end note
+@enduml

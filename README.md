@@ -32,6 +32,17 @@ Dokumen ini menggambarkan kondisi kode saat ini, bukan rencana.
 Rincian audit dan rencana ada di `AGENTS.md` (aturan kerja) dan riwayat commit.
 Langkah demonstrasi aplikasi ada di `docs/04-deliver/demo-runbook.md`.
 
+Dokumentasi teknis untuk laporan:
+
+| Dokumen | Isi |
+|---|---|
+| `docs/03-develop/architecture/architecture-overview.md` | Arsitektur sistem, alur permintaan, keamanan, deployment, dan sumber diagram Mermaid |
+| `docs/02-define/use-case-model.md` | Aktor, 39 use case, skenario rinci, dan berkas PlantUML |
+| `database/erd/README.md` | Spesifikasi ERD, diagram Mermaid per modul, kardinalitas, dan checklist gambar |
+| `database/erd/sapulidi.dbml` | Sumber DBML untuk membuat gambar ERD di dbdiagram.io |
+| `database/docs/data-dictionary.md` | Kamus data seluruh tabel dan kolom |
+| `database/docs/naming-convention.md` | Konvensi penamaan basis data |
+
 ## Struktur repository
 
 ```
